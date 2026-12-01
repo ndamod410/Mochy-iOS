@@ -64,10 +64,10 @@ final class HomeFeed {
     ]
 
     private static let blockedWords: [String] = [
-        "remix", "lofi", "lo-fi", "lo fi", "cover", "karaoke", "beat", "instrumental", "nightcore", "slowed", "sped up",
-        "speed up", "reverb", "mashup", "live", "acoustic", "version", "ver.", "bolero", "tru tinh", "hat lai",
-        "playlist", "1 hour", "tong hop", "lien khuc", "dj ", " edm", "extended", "vinahouse", "tone nu", "tone nam",
-        "full album", "medley", "off vocal", "piano", "guitar", "sleep", "chill hop", "orinn", "house"
+        ///"remix", "lofi", "lo-fi", "lo fi", "cover", "karaoke", "beat", "instrumental", "nightcore", "slowed", "sped up",
+        ///"speed up", "reverb", "mashup", "live", "acoustic", "version", "ver.", "bolero", "tru tinh", "hat lai",
+        ///"playlist", "1 hour", "tong hop", "lien khuc", "dj ", " edm", "extended", "vinahouse", "tone nu", "tone nam",
+        ///"full album", "medley", "off vocal", "piano", "guitar", "sleep", "chill hop", "orinn", "house"
     ]
 
     private static let blockedArtists: [String] = [
