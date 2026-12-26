@@ -28,7 +28,7 @@ jobs:
   build:
     # macos-latest hiện trỏ tới macos-26, hàng đợi đó thường không có máy (job bị huỷ sau 15 phút); macos-15 (arm64) nhận máy sau ~10 phút.
     # Không dùng macos-15-intel: brew không còn bottle cho Intel nên `brew install ldid dpkg` phải biên dịch từ mã nguồn, mất hàng chục phút.
-    runs-on: macos-15
+    runs-on: macos-latest
     env:
       CHANNEL: ${{ github.event.inputs.channel || 'dev' }}
       BUILD_NUMBER: ${{ github.run_number }}
