@@ -19,7 +19,7 @@ Dự án cá nhân được custom lại theo sở thích và nhu cầu sử d�
 - Tôn trọng tác giả và những người đóng góp ban đầu.
 - Nếu sử dụng lại mã nguồn, vui lòng giữ nguyên toàn bộ credit gốc.
 
-### 📝 Note to Pucpucgay
+### 📝 Note to Pucpucgay🐧
 
 Một số credit, note bản quyền và chú thích trong code sẽ được clean nhằm làm gọn code. Thông cảm nhé bro.
 
