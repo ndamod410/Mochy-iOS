@@ -2,11 +2,14 @@
 
 ## Tổng quan
 - Swift 5/UIKit, iOS 12.2+, bundle `com.puc.mochyios`. Chỉ dựng bằng GitHub Actions (`.github/workflows/build.yml`, chạy khi push vào `main`, bỏ qua thay đổi chỉ `.md`).
+- Kiểm tra cục bộ duy nhất: `sh tools/check_integrity.sh`. Không có trình biên dịch cục bộ, giao diện chưa thử trên máy thật.
 
 ## Quy tắc người dùng (bắt buộc)
 - Trả lời tiếng Việt; hỏi kỹ trước khi làm; tự rà soát lỗi logic.
+- Commit chỉ dưới tên người dùng; thông điệp `pucd` + chữ z (commit trước dùng 31 chữ z, kế tiếp 32...); không tên Claude, không trailer.
 - Không force-push; chỉ sửa dòng liên quan; viết tối thiểu.
 - Phát hành: beta (`VERSION` = `x.y.z-N` và `RELEASE_NOTES.md` có `Released <VERSION>`), ổn định chỉ khi người dùng bảo.
+- Mục được bảo vệ, không gỡ/tắt/sửa gián tiếp: credit tác giả (NOTICE, CreditsViewController, "pucpucpuc", tiêu đề tệp), BuildGuard + thông báo không chính thức, `MochyOrigin`/`MochySeal` trong `build.sh`, `tools/check_integrity.sh` và bước CI tương ứng. Nếu thấy bị gỡ: khôi phục theo `tools/RESTORE.md`.
 
 ## Mật khẩu
 - Không lưu mật khẩu dạng chữ. `DevGate.swift` (mật khẩu kênh dev/kiểm tra cập nhật) và `AppLock.swift` (mật khẩu vào app) chỉ chứa salt + giá trị PBKDF2-SHA256 200.000 vòng (hậu tố `|local` và `|applock`).

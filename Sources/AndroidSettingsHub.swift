@@ -11,6 +11,7 @@ final class AndroidSettingsHubViewController: UIViewController, UISearchBarDeleg
     }
 
     private let scroll = UIScrollView()
+    private let back = UIButton(type: .custom)
     private let titleLabel = UILabel()
     private let searchBar = UISearchBar()
     /// Thẻ tài khoản kiểu mục Apple ID của Cài đặt iOS (thay cho nút tài khoản nhỏ ở góc trên phải trước đây).
@@ -64,6 +65,15 @@ final class AndroidSettingsHubViewController: UIViewController, UISearchBarDeleg
         scroll.keyboardDismissMode = .onDrag
         scroll.showsVerticalScrollIndicator = false
         view.addSubview(scroll)
+
+        // Cài đặt không còn là mục của thanh tab (mở từ nút ở Trang chủ): nút quay lại ở góc trên trái đưa về tab đang dùng trước đó.
+        back.setImage(Icons.back(16).withRenderingMode(.alwaysTemplate), for: .normal)
+        back.tintColor = Theme.primaryText
+        back.backgroundColor = Theme.isDark ? AndroidSettingsHubViewController.iconDark : UIColor(white: 0.9, alpha: 1)
+        back.layer.cornerRadius = 19
+        back.accessibilityLabel = L("Quay lại")
+        back.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
+        scroll.addSubview(back)
 
         titleLabel.attributedText = Theme.tracked(L("Cài đặt"), font: AppFont.font(34, .bold), em: 0, color: Theme.primaryText)
         scroll.addSubview(titleLabel)
@@ -143,6 +153,10 @@ final class AndroidSettingsHubViewController: UIViewController, UISearchBarDeleg
         item.entry.open(self)
     }
 
+    @objc private func backTapped() {
+        view.endEditing(true)
+        RootViewController.shared?.closeSettings()
+    }
     @objc private func accountTapped() {
         view.endEditing(true)
         Haptics.tap()
@@ -168,8 +182,9 @@ final class AndroidSettingsHubViewController: UIViewController, UISearchBarDeleg
         let w = view.bounds.width
         let top = view.safeAreaInsets.top + 12
         let side: CGFloat = 20
-        titleLabel.frame = CGRect(x: side, y: top, width: w - side * 2, height: 40)
-        searchBar.frame = CGRect(x: side - 4, y: top + 52, width: w - side * 2 + 8, height: 56)
+        back.frame = CGRect(x: side, y: top - 2, width: 38, height: 38)
+        titleLabel.frame = CGRect(x: side, y: top + 38, width: w - side * 2, height: 40)
+        searchBar.frame = CGRect(x: side - 4, y: top + 90, width: w - side * 2 + 8, height: 56)
         var y = searchBar.frame.maxY + 12
         let q = query
         // Thẻ tài khoản nằm ngay dưới ô tìm kiếm; khi đang tìm thì chỉ hiện nếu từ khoá khớp (tài khoản, đăng nhập, premium…).

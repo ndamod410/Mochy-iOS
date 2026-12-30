@@ -1,6 +1,6 @@
 import UIKit
 
-/// Thanh chọn phạm vi tìm kiếm chỉ có icon (nhạc / tài khoản), viên thuốc bo tròn, mục chọn tô màu nhấn.
+/// Thanh chọn phạm vi tìm kiếm chỉ có icon (nhạc / sách / tài khoản), viên thuốc bo tròn, mục chọn tô màu nhấn.
 final class IconScopeControl: UIControl {
     private var buttons: [UIButton] = []
     private let highlight = UIView()
@@ -24,7 +24,7 @@ final class IconScopeControl: UIControl {
             b.setImage(icon.withRenderingMode(.alwaysTemplate), for: .normal)
             b.tag = i
             b.addTarget(self, action: #selector(tapped(_:)), for: .touchUpInside)
-            b.accessibilityLabel = [L("Nhạc"), L("Tài khoản")][min(i, 1)]
+            b.accessibilityLabel = [L("Nhạc"), L("Sách"), L("Tài khoản")][min(i, 2)]
             addSubview(b)
             buttons.append(b)
         }
