@@ -12,9 +12,7 @@ import UIKit
 /// "thấu kính" chọn tab trượt bằng lò xo và co giãn như giọt nước, chạm thì nảy, kéo ngón tay để lướt qua các tab.
 /// Khi cuộn xuống thanh thu gọn thành viên tròn chỉ còn icon tab đang chọn.
 final class FloatingTabBar: UIView {
-    static var height: CGFloat { return UIStyle.android ? 58 : 52 }
-    /// Khoảng cách giữa viên chọn tròn và viền thanh (bản gốc 4pt, Mochy Custom gấp 1,5 lần).
-    static let lensInset: CGFloat = 6
+    static var height: CGFloat { return 58 }   // 90% của 64pt ở giao diện Gốc bản gốc, dùng cho mọi giao diện
 
     var onSelect: ((Int) -> Void)?
     var onTapWhileCollapsed: (() -> Void)?
@@ -236,6 +234,12 @@ final class FloatingTabBar: UIView {
         let path = UIBezierPath(roundedRect: bounds, cornerRadius: bounds.height / 2)
         layer.shadowPath = path.cgPath
         layoutItems()
+        if badge.superview === self {
+            let f = itemFrame(RootViewController.settingsIndex)
+            badge.frame = CGRect(x: f.midX + 12, y: f.midY - 15, width: 8, height: 8)
+            badge.alpha = collapsed ? 0 : 1
+            bringSubviewToFront(badge)
+        }
     }
 
     private func itemFrame(_ index: Int) -> CGRect {
@@ -250,9 +254,12 @@ final class FloatingTabBar: UIView {
     static let lensHeldScale: CGFloat = 1.25
 
     private func lensSize() -> CGSize {
-        if inlineLabels && !collapsed { return CGSize(width: max(1, itemFrame(0).width - 8), height: max(1, bounds.height - 12)) }
-        let d = max(1, min(bounds.height - FloatingTabBar.lensInset * 2, collapsed ? bounds.width : itemFrame(0).width - 4))
-        return CGSize(width: d, height: d)
+        if collapsed { return CGSize(width: bounds.height - 10, height: bounds.height - 10) }
+        if inlineLabels { return CGSize(width: max(1, itemFrame(0).width - 8), height: max(1, bounds.height - 12)) }
+        // Như bản gốc: cách viền 4pt, viên bầu dục 1,5 : 1.
+        let h = max(bounds.height - 8, 1)
+        let w = min(h * FloatingTabBar.lensAspect, itemFrame(0).width - 4)
+        return CGSize(width: max(w, h), height: h)
     }
 
     /// Viên rộng (có chữ cạnh biểu tượng) phóng ít hơn khi giữ để không tràn ra ngoài thanh quá nhiều.
@@ -347,12 +354,9 @@ final class FloatingTabBar: UIView {
             self.tint.backgroundColor = self.glassTint(light: light)
             // Viên chọn ở giao diện tối: xám nhẹ để dễ thấy trên nền gradient.
             // Nền mục đang chọn: đen mờ (tối hơn thân thanh) để biểu tượng màu nhấn nổi hẳn lên.
-            self.lensFill = light ? UIColor(white: 0, alpha: 0.22) : UIColor(white: 0, alpha: 0.50)
-            self.lensPressedFill = light ? UIColor(white: 0, alpha: 0.32) : UIColor(white: 0, alpha: 0.62)
-            if UIStyle.android {   // viên tab sáng: trắng 10%, nhấc lên sáng thêm 70% (ChromeHighlightColor của bản Android)
-                self.lensFill = light ? UIColor(white: 0, alpha: 0.10) : UIColor(white: 1, alpha: 0.10)
-                self.lensPressedFill = light ? UIColor(white: 0, alpha: 0.17) : UIColor(white: 1, alpha: 0.17)
-            }
+            // Mọi giao diện dùng viên chọn của giao diện Gốc.
+            self.lensFill = light ? UIColor(white: 0, alpha: 0.10) : UIColor(white: 1, alpha: 0.10)
+            self.lensPressedFill = light ? UIColor(white: 0, alpha: 0.17) : UIColor(white: 1, alpha: 0.17)
             self.lens.backgroundColor = self.lensLifted ? self.lensPressedFill : self.lensFill
             let top: CGFloat = light ? 0.55 : 0.13, bottom: CGFloat = light ? 0.45 : 0.12
             self.sheen.colors = [UIColor(white: 1, alpha: top).cgColor, UIColor(white: 1, alpha: top * 0.35).cgColor, UIColor(white: 1, alpha: 0).cgColor]
@@ -409,7 +413,19 @@ final class FloatingTabBar: UIView {
 
     /// Thanh tab nổi không còn mục Cài đặt nên không có chấm báo cập nhật ở đây: chấm đó nằm trên nút Cài đặt ở Trang chủ
     /// (`HomeSettingsButton`). Giữ hàm để vẫn khớp `TabBarControl` (thanh Material dùng).
-    func setBadge(visible: Bool) {}
+    private let badge = UIView()
+
+    /// Chấm đỏ trên biểu tượng Cài đặt khi có bản mod mới.
+    func setBadge(visible: Bool) {
+        if badge.superview == nil {
+            badge.backgroundColor = UIColor(red: 1, green: 0.27, blue: 0.23, alpha: 1)
+            badge.layer.cornerRadius = 4
+            badge.isUserInteractionEnabled = false
+            addSubview(badge)
+        }
+        badge.isHidden = !visible
+        setNeedsLayout()
+    }
 
     // MARK: - Thu gọn khi cuộn
 

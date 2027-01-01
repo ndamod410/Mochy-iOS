@@ -57,6 +57,8 @@ final class PosterRingView: UIView {
 
     /// Màu thanh đã phát và sóng âm, đồng bộ với thanh tiến trình của mini player.
     var tint: UIColor = .white { didSet { renderBar() } }
+    /// Màu sóng âm (theo chủ đề hoặc trắng, chỉnh ở nút Sửa của màn đổi giao diện).
+    var waveTint: UIColor = .white
     var visualizerOn = false { didSet { if oldValue != visualizerOn { updateLink() } } }
     var playing = false { didSet { if oldValue != playing { updateLink() } } }
 
@@ -72,7 +74,6 @@ final class PosterRingView: UIView {
     private let fillLayer = CAShapeLayer()
     private let elapsedLabel = UILabel()
     private let totalLabel = UILabel()
-    private let knob = CALayer()
     private var dyn = BarDynamics()
     private var analysis = SpectrumFrame()
     private var latency: Double = 0
@@ -92,11 +93,8 @@ final class PosterRingView: UIView {
             layer.addSublayer(l)
         }
         barsLayer.lineWidth = 5
-        knob.bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
-        knob.cornerRadius = 8
-        layer.addSublayer(knob)
         for l in [elapsedLabel, totalLabel] {
-            l.font = AppFont.font(12, .semibold)
+            l.font = AppFont.font(14.4, .bold)
             l.textColor = .white
             addSubview(l)
         }
@@ -127,8 +125,8 @@ final class PosterRingView: UIView {
     }
 
     private func barEnds() -> (CGFloat, CGFloat) {
-        let left: CGFloat = pad ? 96 : 64
-        return (angleAtX(left, barRadius), angleAtX(bounds.width - 52, barRadius))
+        let inset: CGFloat = pad ? 40 : 18
+        return (angleAtX(inset, barRadius), angleAtX(bounds.width - inset, barRadius))
     }
 
     // MARK: Tiến độ
@@ -170,7 +168,7 @@ final class PosterRingView: UIView {
         super.layoutSubviews()
         guard bounds.width > 0 else { return }
         barsLayer.frame = bounds
-        for l in [elapsedLabel, totalLabel] { l.font = pad ? AppFont.font(16, .bold) : AppFont.font(12, .semibold) }
+        for l in [elapsedLabel, totalLabel] { l.font = pad ? AppFont.font(19, .heavy) : AppFont.font(14.4, .bold) }
         renderBar()
     }
 
@@ -188,21 +186,19 @@ final class PosterRingView: UIView {
         fillLayer.path = UIBezierPath(arcCenter: c, radius: r, startAngle: start, endAngle: start + (end - start) * max(v, 0.0005), clockwise: false).cgPath
         fillLayer.lineWidth = stroke
         fillLayer.strokeColor = tint.cgColor
-        let a = start + (end - start) * v
-        knob.position = CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)
-        knob.backgroundColor = tint.cgColor
-        let k: CGFloat = isDragging ? 1.35 : 1
-        knob.transform = CATransform3DMakeScale(k, k, 1)
         CATransaction.commit()
         place(elapsedLabel, at: start, outward: 1, r: r)
         place(totalLabel, at: end, outward: -1, r: r)
     }
 
+    /// Đặt số ngay phía trên (phía trong cung) một đầu thanh, mép chữ thẳng với đầu thanh.
     private func place(_ label: UILabel, at angle: CGFloat, outward: CGFloat, r: CGFloat) {
         label.transform = .identity
         label.sizeToFit()
-        let a = angle + outward * (label.bounds.width / 2 + 12) / r
-        label.center = CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)
+        let stroke: CGFloat = pad ? 10 : 7
+        let radius = r - stroke / 2 - label.bounds.height / 2 - 3
+        let a = angle - outward * (label.bounds.width / 2) / radius
+        label.center = CGPoint(x: c.x + cos(a) * radius, y: c.y + sin(a) * radius)
         var turn = a - .pi / 2
         while turn > .pi / 2 { turn -= .pi }
         while turn < -.pi / 2 { turn += .pi }
@@ -255,6 +251,7 @@ final class PosterRingView: UIView {
 
     private func renderBars(dt: Float) {
         let count = PosterRingView.barCount
+        if playing { HLSSpectrum.shared.pump(at: PlayerEngine.shared.livePosition) }
         dyn.resize(count, sampleRate: SpectrumHub.shared.sampleRate)
         var heard = false
         if playing, SpectrumHub.shared.read(into: &analysis, count: count, at: audibleTime(), fallbackDelay: latency) {
@@ -280,7 +277,7 @@ final class PosterRingView: UIView {
         let beat = CGFloat(max(dyn.pulse[0], max(dyn.pulse[1], dyn.pulse[2])))
         CATransaction.begin(); CATransaction.setDisableActions(true)
         barsLayer.path = path.cgPath
-        barsLayer.strokeColor = tint.withAlphaComponent(min(1, 0.65 + beat * 0.35)).cgColor
+        barsLayer.strokeColor = waveTint.withAlphaComponent(min(1, 0.65 + beat * 0.35)).cgColor
         CATransaction.commit()
     }
 

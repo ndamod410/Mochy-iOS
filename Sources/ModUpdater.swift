@@ -207,13 +207,21 @@ final class ModUpdater: NSObject, URLSessionDownloadDelegate {
             return UpdateFile(name: name, url: url, sha256: sha.lowercased(), size: size)
         }
 
-        let info = UpdateInfo(version: version, build: build, channel: channel.rawValue,
+        let remoteMod = (json["modVersion"] as? String) ?? ""
+        let modOrder = remoteMod.isEmpty ? ComparisonResult.orderedSame : ModInfo.compare(remoteMod, ModInfo.version)
+        let shownVersion = remoteMod.isEmpty ? version : "\(version) · Mod \(remoteMod)"
+
+        let info = UpdateInfo(version: shownVersion, build: build, channel: channel.rawValue,
                               commit: (json["commit"] as? String) ?? "", minOS: (json["minOS"] as? String) ?? "12.0",
                               date: (json["date"] as? String) ?? "", notes: (json["notes"] as? String) ?? "",
                               signed: signed, deb: parseFile("deb"), ipa: parseFile("ipa"))
 
-        // Chỉ nhận build cao hơn bản đang chạy (chống hạ cấp).
-        if info.build <= AppInfo.build { return .upToDate }
+        // Phiên bản mod mới hơn thì luôn nhận; cùng phiên bản mod thì so số build; mod cũ hơn thì bỏ (chống hạ cấp).
+        switch modOrder {
+        case .orderedAscending: return .upToDate
+        case .orderedSame: if info.build <= AppInfo.build { return .upToDate }
+        case .orderedDescending: break
+        }
         if AppInfo.osVersion.compare(info.minOS, options: .numeric) == .orderedAscending {
             return .failed(Lf("Bản mới cần iOS %@ trở lên", info.minOS))
         }

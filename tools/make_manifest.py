@@ -9,6 +9,7 @@ import glob
 import hashlib
 import json
 import os
+import plistlib
 import sys
 
 
@@ -29,7 +30,9 @@ def main():
     tag = os.environ["TAG"]
 
     # Quy ước của chủ dự án: mô tả phiên bản hiện trong hộp cập nhật của app luôn là đúng một dòng này (cả stable và dev).
-    notes = "New Update %s" % version
+    with open("app/Info.plist", "rb") as handle:
+        mod_version = plistlib.load(handle)["MochyModVersion"]
+    notes = "New Update %s · Mod %s" % (version, mod_version)
 
     files = {}
     for kind, pattern in (("deb", "dist/*.deb"), ("ipa", "dist/*.ipa")):
@@ -49,6 +52,7 @@ def main():
         "app": "com.puc.mochy.nda.mod",
         "version": version,
         "build": build,
+        "modVersion": mod_version,
         "channel": channel,
         "commit": commit,
         "minOS": "12.2",

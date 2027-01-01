@@ -123,6 +123,7 @@ final class PlayerStylePickerViewController: UIViewController, UIScrollViewDeleg
     private let styles = PlayerStyle.allCases
     private var previews: [PlayerStylePreview] = []
     private var page = 0
+    private var colorMenu: ThemeColorMenu?
 
     override var preferredStatusBarStyle: UIStatusBarStyle { return .lightContent }
 
@@ -226,15 +227,37 @@ final class PlayerStylePickerViewController: UIViewController, UIScrollViewDeleg
     }
 
     @objc private func editTapped() {
-        Toast.show(L("Chỉnh riêng từng kiểu sẽ có ở bản sau"))
+        Haptics.tap()
+        if colorMenu != nil { closeColorMenu(); return }
+        let menu = ThemeColorMenu()
+        menu.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(menu)
+        NSLayoutConstraint.activate([
+            menu.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            menu.widthAnchor.constraint(equalToConstant: 280),
+            menu.bottomAnchor.constraint(equalTo: editButton.topAnchor, constant: -12)
+        ])
+        menu.alpha = 0
+        colorMenu = menu
+        UIView.animate(withDuration: 0.2) { menu.alpha = 1 }
     }
 
-    @objc private func close() { dismiss(animated: true) }
+    private func closeColorMenu() {
+        let menu = colorMenu
+        colorMenu = nil
+        UIView.animate(withDuration: 0.2, animations: { menu?.alpha = 0 }, completion: { _ in menu?.removeFromSuperview() })
+    }
+
+    /// Chạm ra ngoài: đóng menu màu trước, lần sau mới đóng cả màn.
+    @objc private func close() {
+        if colorMenu != nil { closeColorMenu() } else { dismiss(animated: true) }
+    }
 }
 
 extension PlayerStylePickerViewController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // Chạm ra ngoài các thẻ và nút thì đóng.
+        if let menu = colorMenu, touch.view?.isDescendant(of: menu) == true { return false }
         var v: UIView? = touch.view
         while let cur = v { if cur === scroll || cur is UIButton { return false }; v = cur.superview }
         return true

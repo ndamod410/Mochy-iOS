@@ -325,6 +325,7 @@ final class NowPlayingViewController: UIViewController {
         updateReverbIndicator()
         center.addObserver(self, selector: #selector(stateChanged), name: .playerStateChanged, object: nil)
         center.addObserver(self, selector: #selector(accentRefresh), name: .accentChanged, object: nil)
+        center.addObserver(self, selector: #selector(colorsChanged), name: .modColorsChanged, object: nil)
         center.addObserver(self, selector: #selector(timeChanged), name: .playerTimeChanged, object: nil)
         center.addObserver(self, selector: #selector(libraryChanged), name: .libraryChanged, object: nil)
         center.addObserver(self, selector: #selector(libraryChanged), name: .downloadChanged, object: nil)
@@ -364,6 +365,7 @@ final class NowPlayingViewController: UIViewController {
             didAppearOnce = true
             if mode == .cover { fluidView.setReveal(.band, animated: true) }
         }
+        syncPoster()
         wakePosterTop()
     }
 
@@ -462,8 +464,9 @@ final class NowPlayingViewController: UIViewController {
         let spectrumOn = active && AppSettings.posterVisualizer && PlayerEngine.shared.currentSong?.isAppleMusic != true   // bài Apple Music do iOS phát: không lấy được phổ
         posterRing.visualizerOn = spectrumOn
         posterOverlay.visualizerRoom = spectrumOn ? PosterGeometry.bandReach : 0
-        setSpectrum(spectrumOn)
-        if active, posterTimer == nil {
+        // Màn dựng sẵn (chưa hiện) không được đụng công tắc chung, nếu không sóng của màn đang hiện bị tắt theo.
+        if view.window != nil { setSpectrum(spectrumOn) }
+        if active, view.window != nil, posterTimer == nil {
             // Từ đang hát đổi nhanh hơn nhịp 0,5 giây của bộ đếm thời gian: dùng timer riêng ~12 lần/giây khi lớp phủ đang hiện.
             posterTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in self?.posterTick() }
         } else if !active, let t = posterTimer {
@@ -569,6 +572,7 @@ final class NowPlayingViewController: UIViewController {
         infoA.checkButton.addTarget(self, action: #selector(likeTapped(_:)), for: .touchUpInside)
         infoA.downloadButton.addTarget(self, action: #selector(downloadTapped), for: .touchUpInside)
         posterOverlay.downloadButton.addTarget(self, action: #selector(downloadTapped), for: .touchUpInside)
+        posterOverlay.artistButton.addTarget(self, action: #selector(artistTapped), for: .touchUpInside)
         infoB.checkButton.addTarget(self, action: #selector(likeTapped(_:)), for: .touchUpInside)
         infoB.translateButton.addTarget(self, action: #selector(translateTapped), for: .touchUpInside)
 
@@ -1085,6 +1089,7 @@ final class NowPlayingViewController: UIViewController {
         posterOverlay.setPlaying(showsPause)
         posterRing.playing = showsPause
         posterRing.tint = PlayerTint.progress
+        posterRing.waveTint = AppSettings.waveThemeColor ? PlayerTint.progress : .white
         updateDownloadButtons()
         shuffleButton.tintColor = engine.shuffleOn ? NowPlayingViewController.green : iconColor.withAlphaComponent(0.7)
         shuffleDot.alpha = engine.shuffleOn && mode != .immersive ? 1 : 0
@@ -1160,6 +1165,16 @@ final class NowPlayingViewController: UIViewController {
         infoA.downloadButton.isHidden = state == nil
         if let state = state { infoA.downloadButton.setImage(DownloadBadge.image(state, side: 19), for: .normal) }
         posterOverlay.setDownload(state)
+    }
+
+    @objc private func artistTapped() {
+        guard let song = PlayerEngine.shared.currentSong else { return }
+        guard let artistId = song.artistId, !artistId.isEmpty else { Toast.show(L("Bài này không có trang nghệ sĩ")); return }
+        Haptics.tap()
+        dismiss(animated: true) {
+            guard let root = UIApplication.shared.keyWindow?.rootViewController else { return }
+            MusicPageViewController.present(artist: song.artist, id: artistId, from: root)
+        }
     }
 
     @objc private func downloadTapped() {
@@ -1290,8 +1305,15 @@ final class NowPlayingViewController: UIViewController {
     }
 
     /// Nút reverb được tô màu xanh khi đang bật (không còn gạch dưới).
+    @objc private func colorsChanged() {
+        posterRing.waveTint = AppSettings.waveThemeColor ? PlayerTint.progress : .white
+        posterOverlay.reloadLyricStyle()
+        lyricsView.reloadStyle()
+    }
+
     @objc private func accentRefresh() {
         posterRing.tint = PlayerTint.progress
+        posterRing.waveTint = AppSettings.waveThemeColor ? PlayerTint.progress : .white
         if AppSettings.lyricThemeColor { posterOverlay.reloadLyricStyle(); lyricsView.reloadStyle() }
         shuffleDot.backgroundColor = NowPlayingViewController.green
         applyIconTints()
@@ -1376,11 +1398,13 @@ final class NowPlayingViewController: UIViewController {
             self?.posterOverlay.reloadLyricStyle()
             self?.lyricsView.reloadStyle()
         }))
+        if !UIStyle.android {   // giao diện Gốc chỉnh ở nút Sửa của màn đổi kiểu trình phát
         items.append(.toggle(icon: Icons.lyrics(22), title: L("Lời theo màu chủ đề"), get: { AppSettings.lyricThemeColor }, set: { [weak self] on in
             AppSettings.lyricThemeColor = on
             self?.posterOverlay.reloadLyricStyle()
             self?.lyricsView.reloadStyle()
         }))
+        }
         if posterOn {
             items.append(.toggle(icon: Icons.wave(22, phase: 0), title: L("Hạt bụi quanh chữ"), get: { AppSettings.posterDust }, set: { [weak self] on in
                 AppSettings.posterDust = on

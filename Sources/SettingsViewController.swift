@@ -52,6 +52,7 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         case credits
         case version
         case channel
+        case unofficial
         case autoCheck
         case checkNow
         case updateAvailable
@@ -135,9 +136,18 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
     }
 
     private func rebuild() {
-        let updateRows: [Row] = [.version, .info(L("Phiên bản mod"), ModInfo.version),
-                                 .link(L("Tải bản mới (Mochy Custom)"), "GitHub", ModInfo.releasesPage)]
-        let channelFooter = L("Mochy Custom phát hành tại github.com/ndamod410/Mochy-iOS. Tải IPA hoặc DEB từ trang Releases rồi cài đè; không cần mật khẩu.")
+        var updateRows: [Row] = [.version, .channel, .autoCheck, .checkNow]
+        if ModUpdater.shared.available != nil {
+            updateRows.append(.updateAvailable)
+        }
+        if AppInfo.builtChannel == "dev" { updateRows.append(.backToStable) }
+        var channelFooter = AppSettings.channel == .dev
+            ? L("Kênh Nhà phát triển nhận bản dựng mới nhất của Mochy Custom, có thể còn lỗi. Không cần mật khẩu.")
+            : L("Kênh Ổn định nhận bản phát hành chính của Mochy Custom.")
+        channelFooter += " " + (ModUpdateConfig.publicKeyBase64.isEmpty
+            ? L("Bản cập nhật được kiểm kích thước và SHA-256 (chưa có chữ ký số).")
+            : L("Bản cập nhật được kiểm chữ ký số và SHA-256 trước khi cho cài."))
+        if !ModUpdater.shared.lastMessage.isEmpty { channelFooter += "\n" + ModUpdater.shared.lastMessage }
         let installKind = AppInfo.isJailbreakInstall ? "Jailbreak (.deb)" : "Sideload (.ipa)"
         let builtChannel = AppInfo.builtChannel == "dev" ? L("Nhà phát triển") : L("Ổn định")
         var accountSections: [Section] = [Section(title: "Mochy Premium", footer: L("Nhập key để mở trang tuỳ chỉnh hồ sơ: màu tên, biểu ngữ, huy hiệu."), rows: [.premium])]
@@ -165,6 +175,10 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
             ])
         ]
         if let only = onlySectionTitles { sections = sections.filter { $0.title.map(only.contains) ?? false } }
+        // Dòng cảnh báo ngay dưới thẻ tài khoản (chỉ ở trang Cài đặt chính).
+        if onlySectionTitles == nil && !BuildGuard.isGenuine {
+            sections.insert(Section(title: nil, footer: nil, rows: [.unofficial]), at: 0)
+        }
     }
 
     // MARK: - Bảng
@@ -207,7 +221,7 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let row = sections[indexPath.section].rows[indexPath.row]
-        let updater = Updater.shared
+        let updater = ModUpdater.shared
         let cell: UITableViewCell
         switch row {
         case .theme:
@@ -338,8 +352,13 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         case .version:
             cell = M3Cell(style: .value1, reuseIdentifier: nil)
             cell.textLabel?.text = L("Phiên bản hiện tại")
-            cell.detailTextLabel?.text = "\(AppInfo.version) (build \(AppInfo.build))"
+            cell.detailTextLabel?.text = "\(AppInfo.version) · Mod \(ModInfo.version) (build \(AppInfo.build))"
             cell.selectionStyle = .none
+
+        case .unofficial:
+            cell = M3Cell(style: .default, reuseIdentifier: nil)
+            cell.textLabel?.text = L("❗ Phiên bản không chính thức")
+            cell.accessoryType = .disclosureIndicator
 
         case .channel:
             cell = M3Cell(style: .default, reuseIdentifier: nil)
@@ -499,9 +518,11 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         case .restore:
             pickBackup()
         case .backToStable:
-            open(UpdateConfig.releasesPage + "/latest")
+            open(ModUpdateConfig.releasesPage + "/latest")
+        case .unofficial:
+            UnofficialNotice.present(from: self)
         case .checkNow:
-            Updater.shared.check(manual: true)
+            ModUpdater.shared.check(manual: true)
         case .updateAvailable:
             presentUpdateSheet()
         case .link(_, _, let urlString):
@@ -605,7 +626,7 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
 
     @objc private func channelChanged(_ sender: M3Segmented) {
         AppSettings.channel = sender.selectedSegmentIndex == 0 ? .stable : .dev
-        Updater.shared.channelDidChange()
+        ModUpdater.shared.channelDidChange()
     }
 
     @objc private func dynamicAccentChanged(_ sender: M3Switch) {
@@ -620,7 +641,7 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
     @objc private func autoCheckChanged(_ sender: M3Switch) {
         AppSettings.autoCheck = sender.isOn
         if sender.isOn {
-            Updater.shared.autoCheckIfNeeded()
+            ModUpdater.shared.autoCheckIfNeeded()
         }
     }
 
@@ -641,7 +662,7 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
     }
 
     private func presentUpdateSheet() {
-        guard let info = Updater.shared.available else { return }
+        guard let info = ModUpdater.shared.available else { return }
         var message = Lf("Phiên bản %@ (build %@)", info.version, info.build)
         if !info.commit.isEmpty { message += ", commit \(info.commit)" }
         message += "\n"
@@ -649,11 +670,11 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         if !info.notes.isEmpty {
             message += "\n\n" + String(info.notes.prefix(600))
         }
-        message += Lf("\n\nDữ liệu của bạn được sao lưu tự động trước khi tải. Khi ký .ipa hãy giữ nguyên Bundle ID %@ và cài đè lên bản cũ để không mất dữ liệu.", UpdateConfig.appId)
+        message += Lf("\n\nDữ liệu của bạn được sao lưu tự động trước khi tải. Khi ký .ipa hãy giữ nguyên Bundle ID %@ và cài đè lên bản cũ để không mất dữ liệu.", ModUpdateConfig.appId)
         let alert = UIAlertController(title: L("Có bản cập nhật"), message: message, preferredStyle: .alert)
 
         // Cả hai nguồn (.ipa để ký bằng ESign…, .deb cho Sileo/Filza) đều hiện ra; nguồn hợp với cách cài của bạn ghi "khuyên dùng".
-        let recommended = Updater.shared.preferredFile(for: info)
+        let recommended = ModUpdater.shared.preferredFile(for: info)
         var files: [UpdateFile] = []
         if let first = recommended { files.append(first) }
         for other in [info.ipa, info.deb] {
@@ -675,11 +696,11 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         BackupManager.backup(name: "truoc-cap-nhat")
         let alert = UIAlertController(title: L("Đang tải"), message: "\(file.name)\n0%", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L("Huỷ"), style: .cancel) { _ in
-            Updater.shared.cancelDownload()
+            ModUpdater.shared.cancelDownload()
         })
         present(alert, animated: true, completion: nil)
 
-        Updater.shared.download(file, progress: { fraction in
+        ModUpdater.shared.download(file, progress: { fraction in
             alert.message = "\(file.name)\n\(Int(fraction * 100))%"
         }, completion: { [weak self] result in
             if case .failure(let error) = result, error.cancelled { return }

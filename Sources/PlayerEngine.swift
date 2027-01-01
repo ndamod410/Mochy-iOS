@@ -480,6 +480,10 @@ final class PlayerEngine: NSObject {
         return t.isFinite ? t : currentTime
     }
     private var durationCapped = false
+
+    /// Địa chỉ luồng đang phát bằng AVPlayer (dùng để vẽ sóng nhạc cho luồng HLS).
+    var currentStreamURL: URL? { return (player?.currentItem?.asset as? AVURLAsset)?.url }
+    var currentUserAgent: String? { return streamInfo?.userAgent }
     private var localRealDuration: Double = 0   // độ dài thật của bài đã tải
 
     private func begin(url: URL, headers: [String: String]?, stream: StreamInfo? = nil) {
@@ -636,21 +640,36 @@ final class PlayerEngine: NSObject {
             reverbItem = nil
             return
         }
-        ReverbParams.shared.status = L("Đang gắn vào bài…")
         if reverbItem === item { return }
+        ReverbParams.shared.status = L("Đang gắn vào bài…")
         let asset = item.asset
         asset.loadValuesAsynchronously(forKeys: ["tracks"]) { [weak self] in
             DispatchQueue.main.async {
                 guard let self = self, item === self.player?.currentItem, AudioFX.needsTap, self.reverbItem !== item else { return }
-                guard asset.statusOfValue(forKey: "tracks", error: nil) == .loaded,
-                      let track = asset.tracks(withMediaType: .audio).first else {
+                let loaded = asset.statusOfValue(forKey: "tracks", error: nil) == .loaded
+                let fromItem = item.tracks.compactMap { $0.assetTrack }.first { $0.mediaType == .audio }
+                guard let track = (loaded ? asset.tracks(withMediaType: .audio).first : nil) ?? fromItem else {
                     ReverbParams.shared.status = L("Không áp dụng được: không đọc được rãnh âm thanh của bài")
+                    self.retryTap(item)   // luồng mạng đôi khi chưa có rãnh ngay lúc sẵn sàng
                     return
                 }
                 guard let mix = ReverbTap.makeMix(for: track) else { return }
                 item.audioMix = mix
                 self.reverbItem = item
             }
+        }
+    }
+
+    private weak var tapRetryItem: AVPlayerItem?
+    private var tapRetries = 0
+
+    private func retryTap(_ item: AVPlayerItem) {
+        if tapRetryItem !== item { tapRetryItem = item; tapRetries = 0 }
+        guard tapRetries < 3 else { return }
+        tapRetries += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self = self, item === self.player?.currentItem, self.reverbItem !== item else { return }
+            self.refreshReverb()
         }
     }
 

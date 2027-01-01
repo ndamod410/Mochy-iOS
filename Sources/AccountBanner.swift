@@ -22,7 +22,7 @@ final class UpdateDotView: UIView {
         layer.borderWidth = 1.5
         layer.borderColor = UIColor(white: 0, alpha: 0.55).cgColor
         backgroundColor = Theme.accent
-        isHidden = Updater.shared.available == nil
+        isHidden = ModUpdater.shared.available == nil
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(refresh), name: .updateStateChanged, object: nil)
         center.addObserver(self, selector: #selector(refresh), name: .accentChanged, object: nil)
@@ -34,7 +34,7 @@ final class UpdateDotView: UIView {
 
     @objc private func refresh() {
         backgroundColor = Theme.accent
-        let show = Updater.shared.available != nil
+        let show = ModUpdater.shared.available != nil
         let wasHidden = isHidden
         isHidden = !show
         if show && wasHidden { pop() }

@@ -1,4 +1,4 @@
-// Mochy Custom (NDAMOD): sóng nhạc cho bài SoundCloud. iOS không cho gắn bộ đọc âm thanh vào luồng HLS, nên app tải thêm một bản
+// Mochy Custom (NDAMOD): sóng nhạc cho bài phát bằng HLS (SoundCloud, luồng dự phòng của YouTube). iOS không cho gắn bộ đọc âm thanh vào luồng HLS, nên app tải thêm một bản
 // của cùng luồng, giải mã ra PCM rồi đưa vào SpectrumHub đúng theo vị trí đang phát. Không đụng tới đường phát nhạc.
 import Foundation
 import AVFoundation
@@ -15,6 +15,10 @@ final class HLSSpectrum {
     private var samples: [Int16] = []
     private var fed = -1
     private var generation = 0
+    private var loading = false
+    private var attempts = 0
+    private var retryAfter = Date.distantPast
+    private var userAgent = Web.desktopUA
     private let lock = NSLock()
     private let queue = DispatchQueue(label: "mochycustom.spectrum", qos: .utility)
     private var block = [Float](repeating: 0, count: 1024)
@@ -29,9 +33,12 @@ final class HLSSpectrum {
     /// Gọi ở luồng chính mỗi khung hình sóng nhạc, trước khi đọc SpectrumHub.
     func pump(at position: Double) {
         let engine = PlayerEngine.shared
-        guard SpectrumHub.shared.wanted, let song = engine.currentSong, SoundCloud.trackId(of: song.videoId) != nil,
+        guard SpectrumHub.shared.wanted, let song = engine.currentSong, !AppleMusic.isTrack(song.videoId),
               let url = engine.currentStreamURL, url.absoluteString.contains("m3u8") else { return }
-        if key != song.videoId {
+        let failed = samples.isEmpty && !loading && attempts < 3 && Date() > retryAfter
+        if key != song.videoId || failed {
+            if key != song.videoId { attempts = 0 }
+            userAgent = engine.currentUserAgent ?? Web.desktopUA
             load(url, key: song.videoId, duration: engine.duration)
             return
         }
@@ -64,21 +71,29 @@ final class HLSSpectrum {
         samples = []
         fed = -1
         lock.lock(); generation += 1; let token = generation; lock.unlock()
-        guard duration <= HLSSpectrum.maxSeconds else { return }
+        guard duration <= HLSSpectrum.maxSeconds else { attempts = 3; return }
+        loading = true
+        attempts += 1
+        let agent = userAgent
         queue.async { [weak self] in
-            guard let self = self, let file = self.fetchAudio(url, token: token) else { return }
-            let decoded = HLSSpectrum.decode(file)
-            try? FileManager.default.removeItem(at: file)
+            guard let self = self else { return }
+            var decoded: [Int16] = []
+            if let file = self.fetchAudio(url, agent: agent, token: token) {
+                decoded = HLSSpectrum.decode(file)
+                try? FileManager.default.removeItem(at: file)
+            }
             DispatchQueue.main.async {
                 guard token == self.currentGeneration() else { return }
                 self.samples = decoded
+                self.loading = false
+                self.retryAfter = Date().addingTimeInterval(12)
             }
         }
     }
 
-    private func get(_ url: URL) -> Data? {
+    private func get(_ url: URL, agent: String) -> Data? {
         var request = URLRequest(url: url, timeoutInterval: 20)
-        request.setValue(Web.desktopUA, forHTTPHeaderField: "User-Agent")
+        request.setValue(agent, forHTTPHeaderField: "User-Agent")
         let done = DispatchSemaphore(value: 0)
         var result: Data?
         URLSession.shared.dataTask(with: request) { data, response, _ in
@@ -89,36 +104,92 @@ final class HLSSpectrum {
         return result
     }
 
-    /// Tải playlist và nối các đoạn thành một tệp tạm (MP3 hoặc fMP4 đều nối được).
-    private func fetchAudio(_ url: URL, token: Int) -> URL? {
+    /// Tải playlist và nối các đoạn thành một tệp tạm: fMP4 nối thẳng; MPEG-TS tách lấy tiếng; AAC/MP3 bỏ thẻ ID3 đầu đoạn.
+    private func fetchAudio(_ url: URL, agent: String, token: Int) -> URL? {
         var playlistURL = url
-        guard var data = get(playlistURL), var text = String(data: data, encoding: .utf8) else { return nil }
+        guard let first = get(playlistURL, agent: agent), var text = String(data: first, encoding: .utf8) else { return nil }
         if text.contains("#EXT-X-STREAM-INF") {
             guard let line = HLSSpectrum.uriLines(text).first, let variant = URL(string: line, relativeTo: playlistURL)?.absoluteURL,
-                  let next = get(variant), let nextText = String(data: next, encoding: .utf8) else { return nil }
-            playlistURL = variant; data = next; text = nextText
+                  let next = get(variant, agent: agent), let nextText = String(data: next, encoding: .utf8) else { return nil }
+            playlistURL = variant; text = nextText
         }
         // Luồng có mã hoá thì không đọc.
         if text.contains("#EXT-X-KEY") && !text.contains("METHOD=NONE") { return nil }
         var parts: [String] = []
-        var fragmented = false
+        var ext = ""
         if let map = text.range(of: "#EXT-X-MAP:URI=\""), let end = text[map.upperBound...].firstIndex(of: "\"") {
             parts.append(String(text[map.upperBound..<end]))
-            fragmented = true
+            ext = "mp4"
         }
         parts += HLSSpectrum.uriLines(text)
         var audio = Data()
         for part in parts {
             guard token == currentGeneration(), let partURL = URL(string: part, relativeTo: playlistURL)?.absoluteURL,
-                  let chunk = get(partURL) else { return nil }
-            audio.append(chunk)
+                  let chunk = get(partURL, agent: agent) else { return nil }
+            if ext == "mp4" {
+                audio.append(chunk)
+            } else if chunk.first == 0x47 {
+                let demuxed = HLSSpectrum.demuxTS([UInt8](chunk))
+                audio.append(contentsOf: demuxed.bytes)
+                if !demuxed.bytes.isEmpty { ext = demuxed.mp3 ? "mp3" : "aac" }
+            } else {
+                let bytes = HLSSpectrum.dropID3([UInt8](chunk))
+                if ext.isEmpty, bytes.count > 2 { ext = (bytes[0] == 0xFF && bytes[1] & 0x06 == 0) ? "aac" : "mp3" }
+                audio.append(contentsOf: bytes)
+            }
             if audio.count > HLSSpectrum.maxBytes { return nil }
         }
-        guard !audio.isEmpty else { return nil }
-        let name = "mochycustom-spectrum-\(token)." + (fragmented ? "mp4" : "mp3")
-        let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(name)
+        guard !audio.isEmpty, !ext.isEmpty else { return nil }
+        let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("mochycustom-spectrum-\(token).\(ext)")
         guard (try? audio.write(to: file)) != nil else { return nil }
         return file
+    }
+
+    private static func dropID3(_ b: [UInt8]) -> [UInt8] {
+        guard b.count > 10, b[0] == 0x49, b[1] == 0x44, b[2] == 0x33 else { return b }
+        let size = Int(b[6] & 0x7F) << 21 | Int(b[7] & 0x7F) << 14 | Int(b[8] & 0x7F) << 7 | Int(b[9] & 0x7F)
+        return 10 + size < b.count ? Array(b[(10 + size)...]) : []
+    }
+
+    /// Lấy phần tiếng (AAC ADTS hoặc MP3) ra khỏi một đoạn MPEG-TS.
+    private static func demuxTS(_ b: [UInt8]) -> (bytes: [UInt8], mp3: Bool) {
+        var pmtPID = -1, audioPID = -1
+        var mp3 = false
+        var out: [UInt8] = []
+        var p = 0
+        while p + 188 <= b.count {
+            defer { p += 188 }
+            guard b[p] == 0x47 else { continue }
+            let start = b[p + 1] & 0x40 != 0
+            let pid = Int(b[p + 1] & 0x1F) << 8 | Int(b[p + 2])
+            let control = (b[p + 3] >> 4) & 3
+            var q = p + 4
+            if control & 2 != 0 { q += 1 + Int(b[p + 4]) }
+            let end = p + 188
+            guard control & 1 != 0, q < end else { continue }
+            if pid == 0 && start {
+                let section = q + 1 + Int(b[q])
+                if section + 12 <= end { pmtPID = Int(b[section + 10] & 0x1F) << 8 | Int(b[section + 11]) }
+            } else if pid == pmtPID && start {
+                let section = q + 1 + Int(b[q])
+                guard section + 12 <= end else { continue }
+                let length = Int(b[section + 1] & 0x0F) << 8 | Int(b[section + 2])
+                let stop = min(end, section + 3 + length - 4)
+                var e = section + 12 + (Int(b[section + 10] & 0x0F) << 8 | Int(b[section + 11]))
+                while e + 5 <= stop {
+                    let type = b[e]
+                    if audioPID < 0 && (type == 0x0F || type == 0x03 || type == 0x04) {
+                        audioPID = Int(b[e + 1] & 0x1F) << 8 | Int(b[e + 2])
+                        mp3 = type != 0x0F
+                    }
+                    e += 5 + (Int(b[e + 3] & 0x0F) << 8 | Int(b[e + 4]))
+                }
+            } else if pid == audioPID {
+                if start, q + 9 <= end, b[q] == 0, b[q + 1] == 0, b[q + 2] == 1 { q += 9 + Int(b[q + 8]) }
+                if q < end { out.append(contentsOf: b[q..<end]) }
+            }
+        }
+        return (out, mp3)
     }
 
     private static func uriLines(_ text: String) -> [String] {

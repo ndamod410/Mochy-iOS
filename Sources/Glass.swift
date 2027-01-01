@@ -184,15 +184,22 @@ final class ElasticTouch: NSObject, UIGestureRecognizerDelegate {
     private let pressedScale: CGFloat, reach: CGFloat, stretch: CGFloat
     private var origin = CGPoint.zero
     private let press = UILongPressGestureRecognizer()
+    /// > 0: phải giữ yên chừng này giây mới kéo giãn, để không lẫn với cử chỉ vuốt trên cùng view.
+    private let holdDelay: TimeInterval
+    /// Giữ chớp nhoáng rồi thả tại chỗ: coi như một lần chạm.
+    var onQuickRelease: (() -> Void)?
+    private var beganAt: CFTimeInterval = 0
+    private var travelled: CGFloat = 0
 
-    init(attachedTo view: UIView, pressedScale: CGFloat, reach: CGFloat, stretch: CGFloat) {
+    init(attachedTo view: UIView, pressedScale: CGFloat, reach: CGFloat, stretch: CGFloat, holdDelay: TimeInterval = 0) {
         self.target = view
         self.pressedScale = pressedScale
         self.reach = reach
         self.stretch = stretch
+        self.holdDelay = holdDelay
         super.init()
-        press.minimumPressDuration = 0
-        press.allowableMovement = 10_000
+        press.minimumPressDuration = holdDelay
+        press.allowableMovement = holdDelay > 0 ? 8 : 10_000   // chỉ áp dụng trước khi nhận diện
         press.cancelsTouchesInView = false
         press.delaysTouchesBegan = false
         press.delaysTouchesEnded = false
@@ -204,6 +211,13 @@ final class ElasticTouch: NSObject, UIGestureRecognizerDelegate {
     @objc private func handle(_ g: UILongPressGestureRecognizer) {
         guard let v = target else { return }
         let p = g.location(in: nil)
+        if g.state == .began { beganAt = CACurrentMediaTime(); travelled = 0 }
+        if g.state == .changed { travelled = max(travelled, hypot(p.x - origin.x, p.y - origin.y)) }
+        if g.state == .ended && holdDelay > 0 && travelled < 8 && CACurrentMediaTime() - beganAt + holdDelay < 0.45 {
+            var hit = v.hitTest(g.location(in: v), with: nil)
+            while let h = hit, h !== v, !(h is UIControl) { hit = h.superview }
+            if !(hit is UIControl) { onQuickRelease?() }
+        }
         switch g.state {
         case .began:
             origin = p
@@ -217,7 +231,11 @@ final class ElasticTouch: NSObject, UIGestureRecognizerDelegate {
         }
     }
 
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { return true }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        // View có giữ-để-kéo-giãn: đã vào kéo giãn thì không còn vuốt/chạm, và ngược lại.
+        if holdDelay > 0 && other.view === g.view && (other is UISwipeGestureRecognizer || other is UITapGestureRecognizer) { return false }
+        return true
+    }
 }
 
 /// Blur mặc định của hệ thống: một lớp duy nhất, giữ nguyên lớp phủ màu của iOS. Bật `extraBlur` để chồng thêm lớp mờ.
