@@ -93,7 +93,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     func applicationDidBecomeActive(_ application: UIApplication) {
         BackupManager.autoBackupIfNeeded()
         MochyCloud.shared.syncNow()
-        ModUpdater.shared.autoCheckIfNeeded()
     }
 }
 

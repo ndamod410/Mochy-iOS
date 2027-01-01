@@ -42,7 +42,7 @@
 	<key>MochyBuildCommit</key>
 	<string>local</string>
 	<key>MochyModVersion</key>
-	<string>V1.1.0</string>
+	<string>V1</string>
 	<key>MochyChannel</key>
 	<string>dev</string>
 	<key>UIAppFonts</key>

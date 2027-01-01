@@ -72,6 +72,7 @@ final class PosterRingView: UIView {
     private let fillLayer = CAShapeLayer()
     private let elapsedLabel = UILabel()
     private let totalLabel = UILabel()
+    private let knob = CALayer()
     private var dyn = BarDynamics()
     private var analysis = SpectrumFrame()
     private var latency: Double = 0
@@ -91,8 +92,11 @@ final class PosterRingView: UIView {
             layer.addSublayer(l)
         }
         barsLayer.lineWidth = 5
+        knob.bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
+        knob.cornerRadius = 8
+        layer.addSublayer(knob)
         for l in [elapsedLabel, totalLabel] {
-            l.font = AppFont.font(12, .bold)
+            l.font = AppFont.font(12, .semibold)
             l.textColor = .white
             addSubview(l)
         }
@@ -166,7 +170,7 @@ final class PosterRingView: UIView {
         super.layoutSubviews()
         guard bounds.width > 0 else { return }
         barsLayer.frame = bounds
-        for l in [elapsedLabel, totalLabel] { l.font = pad ? AppFont.font(16, .heavy) : AppFont.font(12, .bold) }
+        for l in [elapsedLabel, totalLabel] { l.font = pad ? AppFont.font(16, .bold) : AppFont.font(12, .semibold) }
         renderBar()
     }
 
@@ -184,6 +188,11 @@ final class PosterRingView: UIView {
         fillLayer.path = UIBezierPath(arcCenter: c, radius: r, startAngle: start, endAngle: start + (end - start) * max(v, 0.0005), clockwise: false).cgPath
         fillLayer.lineWidth = stroke
         fillLayer.strokeColor = tint.cgColor
+        let a = start + (end - start) * v
+        knob.position = CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)
+        knob.backgroundColor = tint.cgColor
+        let k: CGFloat = isDragging ? 1.35 : 1
+        knob.transform = CATransform3DMakeScale(k, k, 1)
         CATransaction.commit()
         place(elapsedLabel, at: start, outward: 1, r: r)
         place(totalLabel, at: end, outward: -1, r: r)
@@ -246,7 +255,6 @@ final class PosterRingView: UIView {
 
     private func renderBars(dt: Float) {
         let count = PosterRingView.barCount
-        if playing { HLSSpectrum.shared.pump(at: PlayerEngine.shared.livePosition) }
         dyn.resize(count, sampleRate: SpectrumHub.shared.sampleRate)
         var heard = false
         if playing, SpectrumHub.shared.read(into: &analysis, count: count, at: audibleTime(), fallbackDelay: latency) {

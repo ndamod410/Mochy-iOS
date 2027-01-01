@@ -18,12 +18,6 @@ enum EnglishStrings {
 
     private static let json = #"""
 {
-"Kênh Nhà phát triển nhận bản dựng mới nhất của Mochy Custom, có thể còn lỗi. Không cần mật khẩu.": "The Developer channel gets the newest Mochy Custom builds, which may have bugs. No password needed.",
-"Kênh Ổn định nhận bản phát hành chính của Mochy Custom.": "The Stable channel gets the main Mochy Custom releases.",
-"Bản cập nhật được kiểm kích thước và SHA-256 (chưa có chữ ký số).": "Updates are checked by size and SHA-256 (no digital signature yet).",
-"Bản cập nhật được kiểm chữ ký số và SHA-256 trước khi cho cài.": "Updates are checked by digital signature and SHA-256 before you can install.",
-"Mochy Custom %@ (build %@) đã sẵn sàng.": "Mochy Custom %@ (build %@) is ready.",
-"Bài này không có trang nghệ sĩ": "This song has no artist page",
 "Bản mod": "Mod",
 "Phiên bản mod": "Mod version",
 "Tải bản mới (Mochy Custom)": "Get the latest Mochy Custom",

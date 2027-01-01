@@ -72,12 +72,6 @@ BUILD_SEAL="$(printf '%s' "mochy|$BUILD_ORIGIN|$VERSION|puc.mochy.ios.seal" | sh
 /usr/libexec/PlistBuddy -c "Add :MochyOrigin string $BUILD_ORIGIN" "$APPDIR/Info.plist" || /usr/libexec/PlistBuddy -c "Set :MochyOrigin $BUILD_ORIGIN" "$APPDIR/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :MochySeal string $BUILD_SEAL" "$APPDIR/Info.plist" || /usr/libexec/PlistBuddy -c "Set :MochySeal $BUILD_SEAL" "$APPDIR/Info.plist"
 cp -R app/Resources/. "$APPDIR/"
-# Mochy Custom: gắn khoá công khai (suy ra từ khoá ký của CI) để app bắt buộc kiểm chữ ký update.json.
-if [ -n "${UPDATE_SIGNING_KEY:-}" ]; then
-  MOD_PUB="$(printf '%s\n' "$UPDATE_SIGNING_KEY" | openssl ec -pubout -outform DER 2>/dev/null | tail -c 65 | base64 | tr -d '\n')"
-  /usr/libexec/PlistBuddy -c "Add :ModUpdatePublicKey string $MOD_PUB" "$APPDIR/Info.plist"
-fi
-
 echo "==> BuildGuard: origin=$(/usr/libexec/PlistBuddy -c "Print :MochyOrigin" "$APPDIR/Info.plist") version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APPDIR/Info.plist") seal=$(/usr/libexec/PlistBuddy -c "Print :MochySeal" "$APPDIR/Info.plist" | cut -c1-12)"
 
 echo "==> Compiling Metal shader (nền động)"

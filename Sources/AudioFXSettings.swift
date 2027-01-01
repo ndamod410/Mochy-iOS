@@ -110,12 +110,7 @@ enum AudioFX {
 
     /// Có hiệu ứng nào đang bật không (kể cả reverb/karaoke): cần gắn bộ xử lý vào luồng phát.
     static var needsTap: Bool {
-        eq.enabled || loudness.enabled || spatial.enabled || spatial.mono || eightD.enabled || ReverbSettings.enabled || KaraokeSettings.enabled || SpectrumHub.shared.wanted || posterSpectrum
-    }
-
-    /// Kiểu Poster có sóng nhạc: gắn bộ đọc ngay từ đầu bài và giữ nguyên, vì gắn/gỡ giữa chừng làm nhạc khựng.
-    private static var posterSpectrum: Bool {
-        return UIStyle.android && AppSettings.posterPlayer && AppSettings.posterVisualizer
+        eq.enabled || loudness.enabled || spatial.enabled || spatial.mono || eightD.enabled || ReverbSettings.enabled || KaraokeSettings.enabled || SpectrumHub.shared.wanted
     }
 
     /// Báo cho luồng phát gắn/gỡ bộ xử lý khi bật/tắt hiệu ứng.

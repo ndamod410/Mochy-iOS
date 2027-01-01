@@ -236,12 +236,6 @@ final class FloatingTabBar: UIView {
         let path = UIBezierPath(roundedRect: bounds, cornerRadius: bounds.height / 2)
         layer.shadowPath = path.cgPath
         layoutItems()
-        if badge.superview === self {
-            let f = itemFrame(RootViewController.settingsIndex)
-            badge.frame = CGRect(x: f.midX + 9, y: f.midY - 15, width: 8, height: 8)
-            badge.alpha = collapsed ? 0 : 1
-            bringSubviewToFront(badge)
-        }
     }
 
     private func itemFrame(_ index: Int) -> CGRect {
@@ -257,10 +251,8 @@ final class FloatingTabBar: UIView {
 
     private func lensSize() -> CGSize {
         if inlineLabels && !collapsed { return CGSize(width: max(1, itemFrame(0).width - 8), height: max(1, bounds.height - 12)) }
-        // Bầu dục theo tỉ lệ 52 x 38 của các nút trong Poster.
-        if collapsed { return CGSize(width: max(1, bounds.width - 8), height: max(1, bounds.height - 14)) }
-        let h = max(1, bounds.height - FloatingTabBar.lensInset * 2)
-        return CGSize(width: max(1, min((h * 52 / 38).rounded(), itemFrame(0).width - 4)), height: h)
+        let d = max(1, min(bounds.height - FloatingTabBar.lensInset * 2, collapsed ? bounds.width : itemFrame(0).width - 4))
+        return CGSize(width: d, height: d)
     }
 
     /// Viên rộng (có chữ cạnh biểu tượng) phóng ít hơn khi giữ để không tràn ra ngoài thanh quá nhiều.
@@ -417,19 +409,7 @@ final class FloatingTabBar: UIView {
 
     /// Thanh tab nổi không còn mục Cài đặt nên không có chấm báo cập nhật ở đây: chấm đó nằm trên nút Cài đặt ở Trang chủ
     /// (`HomeSettingsButton`). Giữ hàm để vẫn khớp `TabBarControl` (thanh Material dùng).
-    private let badge = UIView()
-
-    /// Chấm đỏ trên biểu tượng Cài đặt khi có bản mod mới.
-    func setBadge(visible: Bool) {
-        if badge.superview == nil {
-            badge.backgroundColor = UIColor(red: 1, green: 0.27, blue: 0.23, alpha: 1)
-            badge.layer.cornerRadius = 4
-            badge.isUserInteractionEnabled = false
-            addSubview(badge)
-        }
-        badge.isHidden = !visible
-        setNeedsLayout()
-    }
+    func setBadge(visible: Bool) {}
 
     // MARK: - Thu gọn khi cuộn
 

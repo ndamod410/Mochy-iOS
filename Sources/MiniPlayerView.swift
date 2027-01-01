@@ -12,6 +12,7 @@ import UIKit
 final class MiniPlayerView: UIView {
     private var elastic: ElasticTouch?
     static var height: CGFloat { return UIStyle.android ? 64 : 62 }
+    private static var artSide: CGFloat { return PadLayout.device ? 44 : 40 }
 
     var onTap: (() -> Void)?
 
@@ -136,8 +137,8 @@ final class MiniPlayerView: UIView {
 
         // Thanh thời lượng tách riêng: nằm trong viên thuốc, cách mép dưới một đoạn, hai đầu thụt vào; nội dung nhích lên một chút cho cân.
         let shift = MiniPlayerView.barShift
-        art.centerYAnchor.constraint(equalTo: blur.contentView.centerYAnchor).isActive = true   // cách đều mép trên và dưới
-        let centers = [stack.centerYAnchor.constraint(equalTo: blur.contentView.centerYAnchor, constant: shift),
+        let centers = [art.centerYAnchor.constraint(equalTo: blur.contentView.centerYAnchor, constant: shift),
+                       stack.centerYAnchor.constraint(equalTo: blur.contentView.centerYAnchor, constant: shift),
                        nextButton.centerYAnchor.constraint(equalTo: blur.contentView.centerYAnchor, constant: shift),
                        playButton.centerYAnchor.constraint(equalTo: blur.contentView.centerYAnchor, constant: shift),
                        prevButton.centerYAnchor.constraint(equalTo: blur.contentView.centerYAnchor, constant: shift)]
@@ -150,9 +151,9 @@ final class MiniPlayerView: UIView {
             blur.trailingAnchor.constraint(equalTo: trailingAnchor),
             blur.topAnchor.constraint(equalTo: topAnchor),
             blur.bottomAnchor.constraint(equalTo: bottomAnchor),
-            art.leadingAnchor.constraint(equalTo: blur.contentView.leadingAnchor, constant: 9),
-            art.heightAnchor.constraint(equalTo: blur.contentView.heightAnchor, constant: -14),
-            art.widthAnchor.constraint(equalTo: art.heightAnchor),
+            art.leadingAnchor.constraint(equalTo: blur.contentView.leadingAnchor, constant: 11),
+            art.widthAnchor.constraint(equalToConstant: MiniPlayerView.artSide),
+            art.heightAnchor.constraint(equalToConstant: MiniPlayerView.artSide),
             stack.leadingAnchor.constraint(equalTo: art.trailingAnchor, constant: 10),
             stackToPlay,
             nextButton.trailingAnchor.constraint(equalTo: blur.contentView.trailingAnchor, constant: -10),
@@ -164,14 +165,13 @@ final class MiniPlayerView: UIView {
             prevButton.heightAnchor.constraint(equalToConstant: 44),
             playButton.widthAnchor.constraint(equalToConstant: 44),
             playButton.heightAnchor.constraint(equalToConstant: 44),
-            progressTrack.leadingAnchor.constraint(equalTo: stack.leadingAnchor),
+            progressTrack.leadingAnchor.constraint(equalTo: blur.contentView.leadingAnchor, constant: MiniPlayerView.barInset),
             progressTrack.trailingAnchor.constraint(equalTo: blur.contentView.trailingAnchor, constant: -MiniPlayerView.barInset),
             progressTrack.bottomAnchor.constraint(equalTo: blur.contentView.bottomAnchor, constant: -MiniPlayerView.barGap),
             progressTrack.heightAnchor.constraint(equalToConstant: MiniPlayerView.barHeight)
         ])
 
         elastic = ElasticTouch(attachedTo: self, pressedScale: 1.04, reach: 16, stretch: 0.07)
-        elastic?.ignoresVertical = true   // kéo dọc là cử chỉ thu/phóng, không làm méo
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         for direction in [UISwipeGestureRecognizer.Direction.up, .down] {
             let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
@@ -220,31 +220,7 @@ final class MiniPlayerView: UIView {
 
     /// true: vuốt xuống (thu nhỏ); false: vuốt lên (mở rộng).
     var onSwipeCollapse: ((Bool) -> Void)?
-    @objc private func swiped(_ g: UISwipeGestureRecognizer) {
-        elastic?.settle()   // dừng hiệu ứng méo trước khi đổi bố cục
-        onSwipeCollapse?(g.direction == .down)
-    }
-
-    private var morphs = 0
-
-    /// Trong lúc thu/phóng: ẩn viền sáng và bóng (các lớp này không tự chạy theo khung nên gây giật), xong thì hiện lại.
-    func beginMorph() {
-        morphs += 1
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        rim.opacity = 0; edge.opacity = 0; layer.shadowOpacity = 0
-        CATransaction.commit()
-    }
-
-    func endMorph() {
-        morphs = max(0, morphs - 1)
-        guard morphs == 0 else { return }
-        setNeedsLayout()
-        layoutIfNeeded()
-        CATransaction.begin(); CATransaction.setAnimationDuration(0.18)
-        rim.opacity = 1; edge.opacity = 1
-        layer.shadowOpacity = Theme.isDark ? 0.45 : 0.16
-        CATransaction.commit()
-    }
+    @objc private func swiped(_ g: UISwipeGestureRecognizer) { onSwipeCollapse?(g.direction == .down) }
 
     deinit { NotificationCenter.default.removeObserver(self) }
 

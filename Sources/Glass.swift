@@ -37,13 +37,6 @@ enum Elastic {
         v.transform = t
     }
 
-    static func settle(_ v: UIView) {
-        held.remove(ObjectIdentifier(v))
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState, .curveEaseOut], animations: {
-            v.transform = .identity
-        }, completion: nil)
-    }
-
     static func end(_ v: UIView) {
         held.remove(ObjectIdentifier(v))
         UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.42, initialSpringVelocity: 8,
@@ -191,15 +184,6 @@ final class ElasticTouch: NSObject, UIGestureRecognizerDelegate {
     private let pressedScale: CGFloat, reach: CGFloat, stretch: CGFloat
     private var origin = CGPoint.zero
     private let press = UILongPressGestureRecognizer()
-    /// Bỏ phần kéo theo chiều dọc (dành cho view có cử chỉ vuốt dọc).
-    var ignoresVertical = false
-    private var suppressed = false
-
-    /// Thu hiệu ứng về êm (không nảy) và bỏ qua phần còn lại của lần chạm này.
-    func settle() {
-        suppressed = true
-        if let v = target { Elastic.settle(v) }
-    }
 
     init(attachedTo view: UIView, pressedScale: CGFloat, reach: CGFloat, stretch: CGFloat) {
         self.target = view
@@ -219,9 +203,7 @@ final class ElasticTouch: NSObject, UIGestureRecognizerDelegate {
 
     @objc private func handle(_ g: UILongPressGestureRecognizer) {
         guard let v = target else { return }
-        var p = g.location(in: nil)
-        if g.state == .began { suppressed = false } else if suppressed { return }
-        if ignoresVertical && g.state == .changed { p.y = origin.y }
+        let p = g.location(in: nil)
         switch g.state {
         case .began:
             origin = p

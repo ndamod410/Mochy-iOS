@@ -16,11 +16,6 @@ on:
         type: choice
         options: [dev, stable]
         default: dev
-      runner:
-        description: 'Máy build (macos-15: Apple Silicon; macos-latest: macOS mới nhất; macos-15-intel: Intel, chậm hơn)'
-        type: choice
-        options: [macos-15, macos-latest, macos-15-intel]
-        default: macos-15
 
 permissions:
   contents: write
@@ -31,10 +26,9 @@ concurrency:
 
 jobs:
   build:
-    # Đẩy mã lên main luôn dùng macos-15; máy khác chỉ chọn được khi chạy tay (Run workflow).
-    # macos-latest đang trỏ tới macos-26 và có thể phải chờ máy lâu. Trên macos-15-intel, brew có thể phải
-    # biên dịch ldid/dpkg từ mã nguồn, mất thêm hàng chục phút.
-    runs-on: ${{ github.event.inputs.runner || 'macos-15' }}
+    # macos-latest hiện trỏ tới macos-26, hàng đợi đó thường không có máy (job bị huỷ sau 15 phút); macos-15 (arm64) nhận máy sau ~10 phút.
+    # Không dùng macos-15-intel: brew không còn bottle cho Intel nên `brew install ldid dpkg` phải biên dịch từ mã nguồn, mất hàng chục phút.
+    runs-on: macos-15
     env:
       CHANNEL: ${{ github.event.inputs.channel || 'dev' }}
       BUILD_NUMBER: ${{ github.run_number }}
@@ -57,8 +51,6 @@ jobs:
         run: brew install ldid dpkg
 
       - name: Build .deb and .ipa
-        env:
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -o pipefail
           chmod +x build.sh
@@ -77,9 +69,8 @@ jobs:
           if [ -n "${UPDATE_SIGNING_KEY:-}" ]; then
             printf '%s\n' "$UPDATE_SIGNING_KEY" > "$RUNNER_TEMP/update_key.pem"
             openssl dgst -sha256 -sign "$RUNNER_TEMP/update_key.pem" -out dist/update.json.sig dist/update.json
-            openssl ec -in "$RUNNER_TEMP/update_key.pem" -pubout -out "$RUNNER_TEMP/mod_update_pub.pem"
             rm -f "$RUNNER_TEMP/update_key.pem"
-            openssl dgst -sha256 -verify "$RUNNER_TEMP/mod_update_pub.pem" -signature dist/update.json.sig dist/update.json
+            openssl dgst -sha256 -verify tools/update_pub.pem -signature dist/update.json.sig dist/update.json
           else
             echo "::warning::Secret UPDATE_SIGNING_KEY chưa được đặt: bản phát hành không có chữ ký số (app chỉ kiểm SHA-256)."
           fi
