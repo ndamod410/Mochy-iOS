@@ -480,6 +480,9 @@ final class PlayerEngine: NSObject {
         return t.isFinite ? t : currentTime
     }
     private var durationCapped = false
+
+    /// Địa chỉ luồng đang phát bằng AVPlayer (dùng để vẽ sóng nhạc cho luồng HLS).
+    var currentStreamURL: URL? { return (player?.currentItem?.asset as? AVURLAsset)?.url }
     private var localRealDuration: Double = 0   // độ dài thật của bài đã tải
 
     private func begin(url: URL, headers: [String: String]?, stream: StreamInfo? = nil) {
@@ -636,8 +639,8 @@ final class PlayerEngine: NSObject {
             reverbItem = nil
             return
         }
-        ReverbParams.shared.status = L("Đang gắn vào bài…")
         if reverbItem === item { return }
+        ReverbParams.shared.status = L("Đang gắn vào bài…")
         let asset = item.asset
         asset.loadValuesAsynchronously(forKeys: ["tracks"]) { [weak self] in
             DispatchQueue.main.async {

@@ -4,7 +4,7 @@ import UIKit
 enum ModInfo {
     /// Phiên bản mod, đặt ở Info.plist (khoá `MochyModVersion`), tách khỏi phiên bản app.
     static var version: String {
-        return (Bundle.main.object(forInfoDictionaryKey: "MochyModVersion") as? String) ?? "V1"
+        return (Bundle.main.object(forInfoDictionaryKey: "MochyModVersion") as? String) ?? "V1.1.0"
     }
     static let releasesPage = "https://github.com/ndamod410/Mochy-iOS/releases"
 

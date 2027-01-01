@@ -569,6 +569,7 @@ final class NowPlayingViewController: UIViewController {
         infoA.checkButton.addTarget(self, action: #selector(likeTapped(_:)), for: .touchUpInside)
         infoA.downloadButton.addTarget(self, action: #selector(downloadTapped), for: .touchUpInside)
         posterOverlay.downloadButton.addTarget(self, action: #selector(downloadTapped), for: .touchUpInside)
+        posterOverlay.artistButton.addTarget(self, action: #selector(artistTapped), for: .touchUpInside)
         infoB.checkButton.addTarget(self, action: #selector(likeTapped(_:)), for: .touchUpInside)
         infoB.translateButton.addTarget(self, action: #selector(translateTapped), for: .touchUpInside)
 
@@ -1160,6 +1161,16 @@ final class NowPlayingViewController: UIViewController {
         infoA.downloadButton.isHidden = state == nil
         if let state = state { infoA.downloadButton.setImage(DownloadBadge.image(state, side: 19), for: .normal) }
         posterOverlay.setDownload(state)
+    }
+
+    @objc private func artistTapped() {
+        guard let song = PlayerEngine.shared.currentSong else { return }
+        guard let artistId = song.artistId, !artistId.isEmpty else { Toast.show(L("Bài này không có trang nghệ sĩ")); return }
+        Haptics.tap()
+        dismiss(animated: true) {
+            guard let root = UIApplication.shared.keyWindow?.rootViewController else { return }
+            MusicPageViewController.present(artist: song.artist, id: artistId, from: root)
+        }
     }
 
     @objc private func downloadTapped() {

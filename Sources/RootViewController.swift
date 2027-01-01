@@ -203,16 +203,13 @@ final class RootViewController: UIViewController {
             ] + miniExpanded)
         }
         tabBar.backdrop = contentView
-        // Chỉ vuốt mini player mới thu/phóng; chạm viên tròn đã thu gọn thì về tab trước đó.
-        tabBar.onTapWhileCollapsed = { [weak self] in
-            guard let self = self else { return }
-            self.select(self.lastTabIndex, animated: true)
-        }
+        tabBar.onTapWhileCollapsed = { [weak self] in self?.setCompact(false) }
         tabBar.select(RootViewController.barIndex(for: selectedIndex), animated: false)
         searchCircle.setSelected(selectedIndex == RootViewController.searchIndex)
         applyInsets(animated: false)
 
         let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(handleUpdateState), name: .updateStateChanged, object: nil)
         center.addObserver(self, selector: #selector(playerChanged), name: .playerStateChanged, object: nil)
         center.addObserver(self, selector: #selector(accentChanged), name: .accentChanged, object: nil)
         center.addObserver(self, selector: #selector(playbackFailed(_:)), name: .playerFailed, object: nil)
@@ -261,7 +258,7 @@ final class RootViewController: UIViewController {
         adaptTimer = nil
     }
 
-    // MARK: - Thu gọn / mở rộng (chỉ khi người dùng vuốt mini player)
+    // MARK: - Thu gọn / mở rộng (vuốt mini player, hoặc chạm viên tab đã thu gọn để mở rộng)
 
     private var compact = false
     private var lastTabIndex = 0
@@ -275,6 +272,22 @@ final class RootViewController: UIViewController {
         applyRowMode(animated: true)
         applyInsets(animated: true)
         updateShazamSwap(animated: true)
+    }
+
+    @objc private func handleUpdateState() {
+        let updater = ModUpdater.shared
+        tabBar.setBadge(visible: updater.available != nil)
+        guard let info = updater.available, !updater.isChecking, !updater.lastCheckWasManual,
+              AppSettings.lastNotifiedBuild != info.build, presentedViewController == nil else { return }
+        AppSettings.lastNotifiedBuild = info.build
+        let alert = UIAlertController(title: L("Có bản cập nhật mới"),
+                                      message: Lf("Mochy Custom %@ (build %@) đã sẵn sàng.", info.version, info.build),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: L("Xem"), style: .default) { [weak self] _ in
+            self?.select(RootViewController.settingsIndex, animated: true)
+        })
+        alert.addAction(UIAlertAction(title: L("Để sau"), style: .cancel, handler: nil))
+        present(alert, animated: true, completion: nil)
     }
 
     private var searchController: SearchViewController? {
@@ -333,8 +346,9 @@ final class RootViewController: UIViewController {
         }
         let changes = { self.view.layoutIfNeeded() }
         if animated {
-            UIView.animate(withDuration: 0.38, delay: 0, usingSpringWithDamping: 0.92, initialSpringVelocity: 0.2,
-                           options: [.allowUserInteraction, .beginFromCurrentState], animations: changes, completion: nil)
+            mini.beginMorph()
+            UIView.animate(withDuration: 0.34, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState, .curveEaseInOut],
+                           animations: changes, completion: { [weak self] _ in self?.mini.endMorph() })
         } else {
             changes()
         }

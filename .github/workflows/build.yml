@@ -57,6 +57,8 @@ jobs:
         run: brew install ldid dpkg
 
       - name: Build .deb and .ipa
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -o pipefail
           chmod +x build.sh
@@ -75,8 +77,9 @@ jobs:
           if [ -n "${UPDATE_SIGNING_KEY:-}" ]; then
             printf '%s\n' "$UPDATE_SIGNING_KEY" > "$RUNNER_TEMP/update_key.pem"
             openssl dgst -sha256 -sign "$RUNNER_TEMP/update_key.pem" -out dist/update.json.sig dist/update.json
+            openssl ec -in "$RUNNER_TEMP/update_key.pem" -pubout -out "$RUNNER_TEMP/mod_update_pub.pem"
             rm -f "$RUNNER_TEMP/update_key.pem"
-            openssl dgst -sha256 -verify tools/update_pub.pem -signature dist/update.json.sig dist/update.json
+            openssl dgst -sha256 -verify "$RUNNER_TEMP/mod_update_pub.pem" -signature dist/update.json.sig dist/update.json
           else
             echo "::warning::Secret UPDATE_SIGNING_KEY chưa được đặt: bản phát hành không có chữ ký số (app chỉ kiểm SHA-256)."
           fi

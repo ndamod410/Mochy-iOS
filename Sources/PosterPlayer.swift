@@ -9,6 +9,8 @@ final class PosterOverlayView: UIView {
     let playButton = UIButton(type: .custom)
     let nextButton = UIButton(type: .custom)
     let downloadButton = UIButton(type: .custom)
+    /// Vùng chạm phủ lên tên bài và tên nghệ sĩ.
+    let artistButton = UIButton(type: .custom)
     var onLyricsTap: (() -> Void)?
     /// Đơn vị dài của poster (`PosterGeometry.unit`): lời bắt đầu ngay dưới cung tròn (1,24 đơn vị) như bản Android.
     var unit: CGFloat = 0 { didSet { if abs(oldValue - unit) > 0.5 { setNeedsLayout() } } }
@@ -32,6 +34,8 @@ final class PosterOverlayView: UIView {
         titleLabel.textColor = .white
         addSubview(artistLabel)
         addSubview(titleLabel)
+        artistButton.accessibilityLabel = L("Xem nghệ sĩ")
+        addSubview(artistButton)
         for b in [downloadButton, heartButton, prevButton, playButton, nextButton] {
             b.tintColor = .white
             b.adjustsImageWhenHighlighted = false
@@ -93,6 +97,7 @@ final class PosterOverlayView: UIView {
         artistLabel.textColor = UIColor(white: 1, alpha: 0.78)
         titleLabel.frame = CGRect(x: side, y: titleY, width: textW, height: titleH)
         artistLabel.frame = CGRect(x: side, y: artistY, width: textW, height: artistH)
+        placeArtistButton()
 
         let u = unit > 0 ? unit : w
         let circleBottom = (PosterGeometry.center.y + PosterGeometry.radius) * u
@@ -134,10 +139,15 @@ final class PosterOverlayView: UIView {
         lyrics.dustEnabled = AppSettings.posterDust
         artistLabel.frame = CGRect(x: side, y: artistY, width: lyricWidth, height: 18)
         titleLabel.frame = CGRect(x: side, y: h * 0.945 - 10, width: lyricWidth, height: 20)
+        placeArtistButton()
     }
 
     private var heartLiked = false
     private var heartHeld = false
+
+    private func placeArtistButton() {
+        artistButton.frame = titleLabel.frame.union(artistLabel.frame).insetBy(dx: -6, dy: -8)
+    }
 
     func set(title: String, artist: String, liked: Bool) {
         titleLabel.text = title
