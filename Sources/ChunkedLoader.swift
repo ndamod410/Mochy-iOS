@@ -15,6 +15,15 @@ import MobileCoreServices
 final class ChunkedLoader: NSObject, AVAssetResourceLoaderDelegate {
     static let scheme = "mochychunk"
     private static let chunkSize: Int64 = 768 * 1024
+    private static let firstChunkSize: Int64 = 192 * 1024   // đoạn đầu nhỏ để bài bắt đầu nhanh trên mạng chậm
+
+    /// Link tải liền của YouTube dài hơn ngưỡng cắt thì phải đi qua bộ nạp này ngay từ đầu,
+    /// nếu để AVPlayer tự tải một mạch thì nhạc đứng ở khoảng 0:59.
+    static func preferred(for stream: StreamInfo) -> Bool {
+        if GoogleTrust.preferOwnLoader { return true }
+        let host = stream.url.host?.lowercased() ?? ""
+        return host.hasSuffix("googlevideo.com") && stream.contentLength > 900 * 1024
+    }
 
     let delegateQueue = DispatchQueue(label: "mochy.chunkloader.delegate")
     private let work = DispatchQueue(label: "mochy.chunkloader.work", attributes: .concurrent)
@@ -133,9 +142,11 @@ final class ChunkedLoader: NSObject, AVAssetResourceLoaderDelegate {
             : data.requestedOffset + Int64(data.requestedLength)
         let endLimit = length > 0 ? min(wantedEnd, length) : wantedEnd
 
+        var size = ChunkedLoader.firstChunkSize
         while offset < endLimit {
             if request.isCancelled { return }
-            let last = min(offset + ChunkedLoader.chunkSize, endLimit) - 1
+            let last = min(offset + size, endLimit) - 1
+            size = ChunkedLoader.chunkSize
             var piece: (Data, Int64?)?
             for _ in 0..<3 {
                 piece = fetch(offset, last)

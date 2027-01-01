@@ -44,13 +44,11 @@ final class RootViewController: UIViewController {
     private var tabLeading: NSLayoutConstraint!
     private var searchTrailing: NSLayoutConstraint!
 
-    /// Lề hai bên của hàng thanh tab: thanh tab rộng 90% bản gốc (bản gốc: màn hình trừ lề 16, khe 8, nút Tìm kiếm 64),
-    /// phần dư chia đều hai bên. Khi đã thu gọn hoặc xoay ngang giữ lề 16 như cũ.
+    /// Khi mở rộng, hàng thanh tab (gồm nút Tìm kiếm) thẳng mép với mini player (lề 12).
+    /// Khi đã thu gọn hoặc xoay ngang giữ lề 16 như cũ.
     private func placeTabRow() {
         guard !padBar, !Mat.active else { return }
-        let width = view.bounds.width
-        let tab = ((width - 16 - 8 - 64 - 16) * 0.9).rounded()
-        let side = rowMode ? 16 : max(16, ((width - tab - 8 - FloatingTabBar.height) / 2).rounded(.down))
+        let side: CGFloat = rowMode ? 16 : 12
         if tabLeading.constant != side { tabLeading.constant = side }
         if searchTrailing.constant != -side { searchTrailing.constant = -side }
     }

@@ -434,7 +434,7 @@ final class PlayerEngine: NSObject {
             switch result {
             case .success(let info):
                 self.streamInfo = info
-                self.begin(url: info.url, headers: ["User-Agent": info.userAgent], stream: GoogleTrust.preferOwnLoader ? info : nil)
+                self.begin(url: info.url, headers: ["User-Agent": info.userAgent], stream: ChunkedLoader.preferred(for: info) ? info : nil)
             case .failure(let error):
                 guard InnerTube.isBotCheck(error.localizedDescription) else { self.fail(error); return }
                 // Bản video này bị đòi đăng nhập (thường giới hạn độ tuổi): thử bản khác của cùng bài.
@@ -443,7 +443,7 @@ final class PlayerEngine: NSObject {
                     switch alt {
                     case .success(let info):
                         self.streamInfo = info
-                        self.begin(url: info.url, headers: ["User-Agent": info.userAgent], stream: GoogleTrust.preferOwnLoader ? info : nil)
+                        self.begin(url: info.url, headers: ["User-Agent": info.userAgent], stream: ChunkedLoader.preferred(for: info) ? info : nil)
                     case .failure(let original):
                         self.fail(original)
                     }
@@ -569,7 +569,7 @@ final class PlayerEngine: NSObject {
                 self.streamInfo = info
                 self.pendingSeek = resumeAt
                 // Link bị 403 ở lần thử đầu: các lần sau tải qua bộ nạp từng đoạn (cùng đường mạng với bước kiểm tra link) thay vì để AVPlayer tự tải.
-                self.begin(url: info.url, headers: ["User-Agent": info.userAgent], stream: (self.recoveries >= 2 || GoogleTrust.preferOwnLoader) ? info : nil)
+                self.begin(url: info.url, headers: ["User-Agent": info.userAgent], stream: (self.recoveries >= 2 || ChunkedLoader.preferred(for: info)) ? info : nil)
             case .failure(let error):
                 self.fail(error)
             }
@@ -1110,7 +1110,7 @@ final class PlayerEngine: NSObject {
             if let headers = headers { options = ["AVURLAssetHTTPHeaderFieldsKey": headers] }
             var asset = AVURLAsset(url: url, options: options)
             var loader: ChunkedLoader?
-            if GoogleTrust.preferOwnLoader, let stream = stream, let own = ChunkedLoader(stream: stream) {
+            if let stream = stream, ChunkedLoader.preferred(for: stream), let own = ChunkedLoader(stream: stream) {
                 loader = own
                 asset = AVURLAsset(url: own.assetURL, options: nil)
                 asset.resourceLoader.setDelegate(own, queue: own.delegateQueue)
