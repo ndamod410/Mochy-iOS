@@ -16,6 +16,11 @@ on:
         type: choice
         options: [dev, stable]
         default: dev
+      runner:
+        description: 'Máy build (macos-15: Apple Silicon; macos-latest: macOS mới nhất; macos-15-intel: Intel, chậm hơn)'
+        type: choice
+        options: [macos-15, macos-latest, macos-15-intel]
+        default: macos-15
 
 permissions:
   contents: write
@@ -26,9 +31,10 @@ concurrency:
 
 jobs:
   build:
-    # macos-latest hiện trỏ tới macos-26, hàng đợi đó thường không có máy (job bị huỷ sau 15 phút); macos-15 (arm64) nhận máy sau ~10 phút.
-    # Không dùng macos-15-intel: brew không còn bottle cho Intel nên `brew install ldid dpkg` phải biên dịch từ mã nguồn, mất hàng chục phút.
-    runs-on: macos-15
+    # Đẩy mã lên main luôn dùng macos-15; máy khác chỉ chọn được khi chạy tay (Run workflow).
+    # macos-latest đang trỏ tới macos-26 và có thể phải chờ máy lâu. Trên macos-15-intel, brew có thể phải
+    # biên dịch ldid/dpkg từ mã nguồn, mất thêm hàng chục phút.
+    runs-on: ${{ github.event.inputs.runner || 'macos-15' }}
     env:
       CHANNEL: ${{ github.event.inputs.channel || 'dev' }}
       BUILD_NUMBER: ${{ github.run_number }}
