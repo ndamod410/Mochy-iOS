@@ -450,18 +450,12 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
         dismiss(animated: true)
     }
 
-    /// Nút Cài đặt ở góc trên phải (thay cho nút tài khoản): mở màn Cài đặt, nơi có thẻ tài khoản kiểu Cài đặt iOS.
-    @objc private func openSettings() {
-        RootViewController.shared?.openSettings()
-    }
-
     @objc private func accentRefresh() { applyChipStyle() }
 
     // MARK: Giao diện Android: không có thanh tiêu đề, logo + nút Cài đặt nổi trên thẻ nổi bật tràn lên đỉnh màn
     private let aLogo = UIImageView()
     private let aTitle = UILabel()          // "Trang chủ" đậm 32, thay logo khi đã cuộn qua nửa poster
     private let aScrim = HomeTopScrimView() // dải mờ + tối dần ở đỉnh, hiện theo tiến độ cuộn
-    private let aSettings = HomeSettingsButton()
     private let liquid = LiquidPullView()   // kéo để làm mới kiểu "Liquid Spotlight" (chỉ kiểu Android)
     private var pullDragging = false        // ngón tay đang kéo bảng (đặt ở WillBegin/DidEndDragging)
     private var androidBarHidden = false
@@ -480,12 +474,10 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
                 aTitle.isUserInteractionEnabled = false
                 aScrim.progress = 0
                 aScrim.isHidden = true
-                aSettings.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
                 // Thứ tự lớp: dải mờ nằm trên bảng, còn logo / chữ / nút Cài đặt nằm trên dải mờ.
                 view.addSubview(aScrim)
                 view.addSubview(aTitle)
                 view.addSubview(aLogo)
-                view.addSubview(aSettings)
             }
             SplashView.targetView = aLogo
             // Chữ "Trang chủ" và dải mờ đặt lại mỗi lần màn hiện (đổi ngôn ngữ / giao diện sáng-tối ở Cài đặt rồi quay lại).
@@ -493,7 +485,6 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
             aScrim.refreshTheme()
             // iPad: logo và nút Cài đặt nằm trên nền trang chứ không trên poster tối nên theo giao diện sáng/tối.
             aLogo.tintColor = PadHome.enabled ? Theme.primaryText : .white
-            aSettings.setOverPage(PadHome.enabled || barSwapped)
             tableView.contentInsetAdjustmentBehavior = .never
             tableView.refreshControl = nil   // viên thuốc "Liquid Spotlight" thay cho vòng quay mặc định của iOS
         } else {
@@ -509,7 +500,6 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
         aLogo.isHidden = !on
         aTitle.isHidden = !on
         aScrim.isHidden = !on || aScrim.progress < 0.01
-        aSettings.isHidden = !on
         if navigationController?.isNavigationBarHidden != on {
             navigationController?.setNavigationBarHidden(on, animated: false)
         }
@@ -531,9 +521,7 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
         let logoSide: CGFloat = pad ? 42 : 36
         aLogo.bounds = CGRect(x: 0, y: 0, width: logoSide, height: logoSide)
         aLogo.center = CGPoint(x: leading + (pad ? 21 : 15.5), y: cy)
-        aSettings.bounds = CGRect(origin: .zero, size: HomeSettingsButton.boxSize)
         let trailing: CGFloat = pad ? PadLayout.margin : 30
-        aSettings.center = CGPoint(x: w - trailing - HomeSettingsButton.boxSize.width / 2, y: cy)
         aTitle.sizeToFit()
         aTitle.bounds = CGRect(x: 0, y: 0, width: min(aTitle.bounds.width + 2, max(0, w - leading - trailing - 44)), height: aTitle.bounds.height)
         aTitle.center = CGPoint(x: leading + aTitle.bounds.width / 2, y: cy)
@@ -545,7 +533,6 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
         view.bringSubviewToFront(aScrim)
         view.bringSubviewToFront(aTitle)
         view.bringSubviewToFront(aLogo)
-        view.bringSubviewToFront(aSettings)
     }
 
     // MARK: Cuộn: logo ⇄ chữ "Trang chủ" và dải mờ ở đỉnh (HomeScreen.kt: heroScrollProgress, topBarProgress)
@@ -631,9 +618,6 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
         let logoWidth: CGFloat = PadHome.enabled ? 42 : 31
         aLogo.transform = CGAffineTransform(translationX: -(1 - logoScale) * logoWidth / 2, y: 0).scaledBy(x: logoScale, y: logoScale)
         aTitle.alpha = t
-        let setScale = 1 - 0.1 * t
-        aSettings.transform = CGAffineTransform(translationX: (1 - setScale) * HomeSettingsButton.boxSize.width / 2, y: 0).scaledBy(x: setScale, y: setScale)
-        aSettings.setOverPage(PadHome.enabled || t > 0.5)
     }
 
     /// Đổi bài / phát / tạm dừng: thẻ đầu của băng rôn là bài đang phát, nhãn "Đang phát" và nút Tạm dừng theo trạng thái.
@@ -658,7 +642,6 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
     /// Cho phép băng rôn tự chuyển trang: chưa cuộn xuống quá 8% (HeroStillFrom), không có màn nào đè lên, không đang khóa app.
     private func heroMayAdvance() -> Bool {
         guard isViewLoaded, let window = view.window else { return false }
-        if AppLock.isLocked { return false }
         if window.rootViewController?.presentedViewController != nil { return false }
         return heroScrollProgress() <= 0.08
     }
@@ -674,14 +657,6 @@ final class HomeViewController: UIViewController, UITableViewDataSource, UITable
             let avatar = AccountAvatarButton()
             avatar.addTarget(self, action: #selector(openAccount), for: .touchUpInside)
             navigationItem.rightBarButtonItem = UIBarButtonItem(customView: avatar)
-        } else if !UIStyle.android {
-            // Kiểu Gốc: nút Cài đặt kính thay cho nút tài khoản (thanh tab nổi không còn mục Cài đặt). Kiểu Android có nút riêng (aSettings).
-            let item = GlassBar.circle(icon: Icons.sliders(18), target: self, action: #selector(openSettings))
-            if let box = item.customView as? GlassBar.Box {
-                box.subviews.first?.accessibilityLabel = L("Cài đặt")
-                UpdateDotView.attach(to: box)
-            }
-            setGlassBar(right: [item])
         }
         // Logo app ở góc trái: màn khởi động sẽ bay xuống đây.
         let logo = UIImageView(image: SplashView.logoImage()?.withRenderingMode(.alwaysTemplate))

@@ -83,7 +83,7 @@ enum MusicCover {
 
 /// Lưu chuỗi bí mật (token) trong Keychain; nếu bản cài không có quyền Keychain thì dùng UserDefaults.
 enum Keychain {
-    private static let service = "com.puc.mochyios.accounts"
+    private static let service = "com.puc.mochy.nda.mod.accounts"
 
     static func set(_ value: String?, for key: String) {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword,

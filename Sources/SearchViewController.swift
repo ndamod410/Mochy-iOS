@@ -15,7 +15,6 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
         case suggestions
         case results
         case accounts
-        case books
     }
 
     private let searchBar = UISearchBar()
@@ -31,7 +30,7 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     private var searchToken = 0
     private var suggestions: [String] = []
     private var suggestToken = 0
-    private let scope = IconScopeControl(icons: [Icons.music(20), Icons.book(20), Icons.account(20)])   // 0 nhạc, 1 sách, 2 tài khoản
+    private let scope = IconScopeControl(icons: [Icons.music(20), Icons.account(20)])   // 0 nhạc, 1 tài khoản
     private let headerBox = UIView()
     /// Chọn nguồn tìm nhạc: YouTube Music | SoundCloud | Apple Music (chỉ hiện ở phần Nhạc).
     private let chips = SourceChips(titles: ["YouTube Music", "SoundCloud", "Apple Music"])
@@ -39,10 +38,7 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     private var appleSource: Bool { return AppSettings.searchSource == 2 }
     private var users: [CloudUser] = []
     private var accountToken = 0
-    private var accountsScope: Bool { return scope.selectedSegmentIndex == 2 }
-    private var booksScope: Bool { return scope.selectedSegmentIndex == 1 }
-    private var books: [OnlineBook] = []
-    private var bookToken = 0
+    private var accountsScope: Bool { return scope.selectedSegmentIndex == 1 }
     /// Kiểu Android: lưới "Tâm trạng & thể loại" nằm dưới danh sách tìm gần đây.
     private var showsMoodGrid: Bool { return UIStyle.android && mode == .recents && scope.selectedSegmentIndex == 0 && !soundCloudSource && !appleSource && !MoodGenres.sections.isEmpty }
 
@@ -67,7 +63,7 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
         searchBar.autoresizingMask = [.flexibleWidth]
         Theme.style(searchBar: searchBar)
         scope.selectedSegmentIndex = 0
-        scope.frame = CGRect(x: 320 - 16 - 168, y: 58, width: 168, height: 36)
+        scope.frame = CGRect(x: 320 - 16 - 112, y: 58, width: 112, height: 36)
         scope.autoresizingMask = [.flexibleLeftMargin]
         scope.tintColor = Theme.accent
         if Mat.active {
@@ -204,17 +200,8 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
         searchToken += 1
         suggestToken += 1
         accountToken += 1
-        bookToken += 1
         spinner.stopAnimating()
         let text = (searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if booksScope {
-            searchBar.placeholder = L("Tên sách, tác giả")
-            users = []
-            showBooksIdle()
-            if !text.isEmpty { runBookSearch(text) }
-            return
-        }
-        books = []
         if accountsScope {
             searchBar.placeholder = L("Tên tài khoản")
             showAccountsIdle()
@@ -224,44 +211,6 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
             users = []
             showRecents()
         }
-    }
-
-    private func showBooksIdle() {
-        mode = .books
-        books = []
-        messageLabel.text = L("Nhập tên sách hoặc tác giả rồi bấm Tìm. Nguồn: kho sách công cộng Project Gutenberg và Wikisource tiếng Việt.")
-        tableView.reloadData()
-    }
-
-    private func runBookSearch(_ query: String) {
-        guard !query.isEmpty else { showBooksIdle(); return }
-        bookToken += 1
-        let token = bookToken
-        mode = .books
-        messageLabel.text = nil
-        spinner.startAnimating()
-        BookSources.search(query) { [weak self] list, failed in
-            guard let self = self, token == self.bookToken, self.booksScope else { return }
-            self.spinner.stopAnimating()
-            self.books = list
-            if !list.isEmpty {
-                self.messageLabel.text = nil
-            } else if failed.count >= 2 {
-                self.messageLabel.text = L("Không kết nối được nguồn sách. Thử lại sau.")
-            } else if failed.isEmpty {
-                self.messageLabel.text = Lf("Không tìm thấy sách \"%@\".", query)
-            } else {
-                self.messageLabel.text = Lf("Không tìm thấy sách \"%@\". Nguồn bị lỗi: %@", query, failed.joined(separator: ", "))
-            }
-            self.tableView.reloadData()
-        }
-    }
-
-    /// Mở thẳng chế độ tìm sách (nút "Tìm sách" ở tab Sách).
-    func activateBooksScope() {
-        scope.selectedSegmentIndex = 1
-        scopeChanged()
-        searchBar.becomeFirstResponder()
     }
 
     private func showAccountsIdle() {
@@ -384,7 +333,6 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
         searchBar.resignFirstResponder()
         let query = (searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if booksScope { runBookSearch(query); return }
         if accountsScope { runAccountSearch(query); return }
         runSearch(query)
     }
@@ -392,17 +340,6 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         suggestToken += 1
-        if booksScope {
-            bookToken += 1
-            if text.isEmpty { spinner.stopAnimating(); showBooksIdle(); return }
-            // Gõ tới đâu hiện sách tới đó (như phần nhạc): chờ ngừng gõ một chút rồi mới tìm.
-            let token = bookToken
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                guard let self = self, token == self.bookToken, self.booksScope else { return }
-                self.runBookSearch(text)
-            }
-            return
-        }
         if accountsScope {
             accountToken += 1
             if text.isEmpty { spinner.stopAnimating(); showAccountsIdle(); return }
@@ -518,12 +455,12 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
         let extra: CGFloat = (topSong != nil && !topCard.isHidden) ? TopResultCard.height + 14 : 0
         let top: CGFloat = UIStyle.android ? 106 : 98
         let side: CGFloat = UIStyle.android ? 24 : 16
-        let showsChips = !booksScope && !accountsScope
+        let showsChips = !accountsScope
         let chipsH: CGFloat = showsChips ? SourceChips.height + 12 : 0
         let frame = CGRect(x: 0, y: 0, width: w, height: top + chipsH + extra)
         if UIStyle.android {
             searchBar.frame = CGRect(x: 16, y: 0, width: w - 32, height: 64)
-            scope.frame = CGRect(x: w - side - 168, y: 67, width: 168, height: 34)
+            scope.frame = CGRect(x: w - side - 112, y: 67, width: 112, height: 34)
         }
         chips.isHidden = !showsChips
         chips.frame = CGRect(x: side, y: top + 2, width: w - side * 2, height: SourceChips.height)
@@ -540,7 +477,6 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
         switch mode {
         case .results: return songs.count
         case .accounts: return users.count
-        case .books: return books.count
         case .suggestions: return suggestions.count
         case .recents: return AppSettings.recentSearches.count + (showsMoodGrid ? 1 : 0)
         }
@@ -548,7 +484,7 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
 
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
         if showsMoodGrid && indexPath.row == AppSettings.recentSearches.count { return MoodGridCell.height(for: MoodGenres.sections) }
-        return mode == .results ? 66 : (mode == .accounts ? 60 : (mode == .books ? 68 : 48))
+        return mode == .results ? 66 : (mode == .accounts ? 60 : 48)
     }
 
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
@@ -556,21 +492,6 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if mode == .books {
-            let cell = tableView.dequeueReusableCell(withIdentifier: "bookResult") ?? UITableViewCell(style: .subtitle, reuseIdentifier: "bookResult")
-            Theme.style(cell: cell, grouped: false)
-            let b = books[indexPath.row]
-            cell.textLabel?.text = b.title
-            cell.textLabel?.numberOfLines = 2
-            cell.textLabel?.font = Theme.bold(16)
-            cell.detailTextLabel?.text = [b.author, b.source].filter { !$0.isEmpty }.joined(separator: " · ")
-            cell.detailTextLabel?.font = Theme.regular(13)
-            let icon = UIImageView(image: Icons.download(20).withRenderingMode(.alwaysTemplate))
-            icon.tintColor = Theme.accent
-            icon.frame = CGRect(x: 0, y: 0, width: 24, height: 24)
-            cell.accessoryView = icon
-            return cell
-        }
         if mode == .accounts {
             let cell = tableView.dequeueReusableCell(withIdentifier: AccountResultCell.reuseId, for: indexPath) as! AccountResultCell
             cell.configure(users[indexPath.row])
@@ -670,11 +591,6 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         if showsMoodGrid && indexPath.row == AppSettings.recentSearches.count { return }
-        if mode == .books {
-            searchBar.resignFirstResponder()
-            BookDownloader.present(books[indexPath.row], from: self)
-            return
-        }
         if mode == .accounts {
             searchBar.resignFirstResponder()
             navigationController?.pushViewController(PublicProfileViewController(username: users[indexPath.row].username), animated: true)

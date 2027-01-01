@@ -197,7 +197,6 @@ final class PlaylistOrbitView: UIView {
 
     func startFloating() {
         wantsFloat = true
-        LiquidGlassEngine.shared.ambientMotion = true
         guard !floating, !entering, !UIAccessibility.isReduceMotionEnabled else { return }
         floating = true
         for (i, b) in bubbles.enumerated() {
@@ -221,7 +220,6 @@ final class PlaylistOrbitView: UIView {
     }
 
     func stopFloating() {
-        LiquidGlassEngine.shared.ambientMotion = false
         floating = false
         wantsFloat = false
         for b in bubbles {

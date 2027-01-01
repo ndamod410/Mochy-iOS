@@ -18,6 +18,14 @@ enum EnglishStrings {
 
     private static let json = #"""
 {
+"Bản mod": "Mod",
+"Phiên bản mod": "Mod version",
+"Tải bản mới (Mochy Custom)": "Get the latest Mochy Custom",
+"Mochy Custom phát hành tại github.com/ndamod410/Mochy-iOS. Tải IPA hoặc DEB từ trang Releases rồi cài đè; không cần mật khẩu.": "Mochy Custom is released at github.com/ndamod410/Mochy-iOS. Download the IPA or DEB from Releases and install over the current app; no password needed.",
+"Lời theo màu chủ đề": "Lyrics in theme colour",
+"Tải bản thử nghiệm từ trang Releases trên GitHub": "Download test builds from the GitHub Releases page",
+"\"Tự động\" theo chế độ sáng/tối của hệ thống (iOS 13 trở lên). Trên iOS 12 chế độ tự động dùng giao diện tối.": "\"Auto\" follows the system light/dark mode (iOS 13 and later). On iOS 12 it uses the dark look.",
+"Sao lưu gồm yêu thích, playlist, lịch sử nghe và cài đặt (không gồm tệp nhạc đã tải). Tệp nằm trong Tệp ▸ Mochy Custom ▸ MochyCustomBackup. Khôi phục luôn là gộp, không xoá dữ liệu đang có. App tự sao lưu mỗi khi mở và trước khi cập nhật.": "Backups include favorites, playlists, listening history and settings (not downloaded files). They are in Files ▸ Mochy Custom ▸ MochyCustomBackup. Restoring always merges and never deletes existing data. The app backs up on every launch and before updating.",
  "Máy không tin chứng chỉ của máy chủ nhạc. Hãy thử đổi Wi‑Fi/4G, tắt VPN hoặc DNS chặn quảng cáo và kiểm tra ngày giờ máy.": "This device does not trust the music server's certificate. Try switching Wi‑Fi/cellular, turning off VPN or ad-blocking DNS, and checking the device date and time.",
  "Apple Music · phát bằng bộ phát của iOS": "Apple Music · played by the iOS player",
  "Lossless chỉ phát khi: iOS 14.6 trở lên, bật ở Cài đặt › Nhạc › Chất lượng âm thanh › Chất lượng phát trực tuyến = Lossless, bài hát có huy hiệu Lossless và âm thanh ra loa/tai nghe có dây hoặc DAC. Tai nghe Bluetooth (AAC) và AirPlay phần lớn vẫn bị nén. Bộ cân bằng/âm vang/sóng nhạc của Mochy không áp dụng cho bài Apple Music vì âm thanh do iOS phát.": "Lossless plays only when: iOS 14.6 or later, Settings › Music › Audio Quality › Lossless Audio is on and Streaming is set to Lossless, the track has the Lossless badge, and the sound goes to the speaker, wired headphones or a DAC. Bluetooth headphones (AAC) and most AirPlay output stay compressed. Mochy's equalizer, reverb and visualizer do not apply to Apple Music tracks because iOS plays the audio.",
@@ -798,7 +806,7 @@ enum EnglishStrings {
  "Chào mừng đến Mochy": "Welcome to Mochy",
  "Phát nhạc, xem lời bài hát và Recap những gì bạn đã nghe.": "Play music, read lyrics and get a Recap of what you listened to.",
  "Tạo playlist và đồng bộ qua tài khoản Mochy.": "Create playlists and sync them with your Mochy account.",
- "Giao diện Liquid Glass mượt mà, đổi màu theo bài đang phát.": "A smooth Liquid Glass look that follows the song that is playing.",
+ "Giao diện mượt mà, đổi màu theo bài đang phát.": "A smooth look that follows the song that is playing.",
  "Chọn chế độ sáng/tối và màu nhấn.": "Choose light/dark mode and the accent colour.",
  "Màu nhấn theo bìa bài đang phát": "Accent colour follows the album art",
  "Đăng nhập / Tạo tài khoản": "Sign in / Create account",
@@ -813,7 +821,7 @@ enum EnglishStrings {
  "Tự phát tiếp theo gu của bạn": "Keep playing based on your taste",
  "Giảm giọng hát": "Vocal reduction",
  "Karaoke triệt âm nằm giữa hai kênh (giữ bass và trống). Kết quả tùy bài: bài mono hoặc giọng lệch tâm sẽ kém.": "Karaoke cancels sound centered between the two channels (bass and drums are kept). Results vary by song: mono tracks or off-center vocals work poorly.",
- "Chưa cấp quyền micro. Vào Cài đặt > Mochy Remake để bật.": "Microphone permission is off. Turn it on in Settings > Mochy Remake.",
+ "Chưa cấp quyền micro. Vào Cài đặt > Mochy Custom để bật.": "Microphone permission is off. Turn it on in Settings > Mochy Custom.",
  "Đang nghe…": "Listening…",
  "Đưa điện thoại lại gần nguồn nhạc, mình nghe khoảng 12 giây.": "Hold your phone close to the music; listening for about 12 seconds.",
  "Không nhận ra bài này. Thử lại gần nguồn nhạc hơn.": "Could not recognize this song. Try again closer to the music.",

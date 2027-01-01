@@ -46,7 +46,7 @@ def main():
         }
 
     manifest = {
-        "app": "com.puc.mochyios",
+        "app": "com.puc.mochy.nda.mod",
         "version": version,
         "build": build,
         "channel": channel,

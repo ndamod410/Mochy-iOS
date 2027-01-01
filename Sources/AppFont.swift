@@ -99,7 +99,7 @@ enum AppFont {
 
     private static var directory: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("CustomFonts", isDirectory: true)
+        let dir = docs.appendingPathComponent("MochyCustomFonts", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

@@ -260,7 +260,7 @@ final class OnboardingViewController: UIViewController {
             logo.heightAnchor.constraint(equalToConstant: 84).isActive = true
             let lines = [L("Phát nhạc, xem lời bài hát và Recap những gì bạn đã nghe."),
                          L("Tạo playlist và đồng bộ qua tài khoản Mochy."),
-                         L("Giao diện Liquid Glass mượt mà, đổi màu theo bài đang phát.")]
+                         L("Giao diện mượt mà, đổi màu theo bài đang phát.")]
             return stackPage([logo, OnboardingUI.title(L("Chào mừng đến Mochy")), OnboardingUI.body(lines.joined(separator: "\n\n"))])
         case 1:
             let p = TastePage(genres: genreSel, artists: artistSel)

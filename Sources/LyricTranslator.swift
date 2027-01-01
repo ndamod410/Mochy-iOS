@@ -39,7 +39,7 @@ final class LyricTranslator {
     private var running: [String: [([String]?, String?) -> Void]] = [:]
 
     private var cacheDir: URL {
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("lyric-translations", isDirectory: true)
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("MochyCustom-lyric-translations", isDirectory: true)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true, attributes: nil)
         return base
     }

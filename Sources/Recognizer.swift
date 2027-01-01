@@ -28,7 +28,7 @@ final class MusicRecognizer {
     private var wasPlaying = false
     private var completion: ((RecognizeResult) -> Void)?
     private(set) var isListening = false
-    private let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("recognize.wav")
+    private let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("mochycustom-recognize.wav")
 
     /// Bắt đầu nghe; `completion` được gọi trên luồng chính (không gọi nếu đã `cancel()`).
     func start(_ completion: @escaping (RecognizeResult) -> Void) {
@@ -36,7 +36,7 @@ final class MusicRecognizer {
         AVAudioSession.sharedInstance().requestRecordPermission { granted in
             DispatchQueue.main.async {
                 guard granted else {
-                    completion(.failed(L("Chưa cấp quyền micro. Vào Cài đặt > Mochy Remake để bật.")))
+                    completion(.failed(L("Chưa cấp quyền micro. Vào Cài đặt > Mochy Custom để bật.")))
                     return
                 }
                 self.begin(completion)

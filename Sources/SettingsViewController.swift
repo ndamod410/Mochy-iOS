@@ -9,6 +9,16 @@
 import UIKit
 
 /// Tab "Cài đặt": cập nhật phần mềm (kiểm tra tự động, kênh Ổn định / Nhà phát triển), thông tin bản dựng, giới thiệu.
+/// Đầu trang chứa thẻ tài khoản: mép thẻ luôn trùng mép các ô bên dưới.
+private final class AccountBannerHeader: UIView {
+    var banner: UIView?
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let left = M3.sideInset + safeAreaInsets.left, right = M3.sideInset + safeAreaInsets.right
+        banner?.frame = CGRect(x: left, y: 4, width: max(0, bounds.width - left - right), height: AccountBannerControl.height)
+    }
+}
+
 final class SettingsViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIDocumentPickerDelegate {
     private enum Row {
         case theme
@@ -20,11 +30,9 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         case hidePast
         case language
         case font
-        case videoBackdrop
         case tasteAutoplay
         case dynamicAccent
         case baseAccent
-        case liquidGlass
         case downloadsInfo
         case clearDownloads
         case clearHistory
@@ -58,8 +66,6 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         let rows: [Row]
     }
 
-    /// true khi mở từ màn khóa vào app: chỉ hiện mục cập nhật phần mềm.
-    var updateOnly = false
     /// Màn Cài đặt kiểu Mochy gốc mở từng nhóm: chỉ hiện các mục có tiêu đề trong danh sách này.
     var onlySectionTitles: [String]?
     private let tableView = UITableView(frame: .zero, style: .grouped)
@@ -70,21 +76,18 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
 
     /// Màn Cài đặt gốc của kiểu Gốc (không phải một nhóm của kiểu Android, cũng không phải bản mở từ màn khóa): là màn riêng mở từ nút Cài đặt
     /// ở Trang chủ nên có nút quay lại, và thẻ tài khoản kiểu mục Apple ID của Cài đặt iOS nằm đầu trang (thay cho mục "Tài khoản" bên dưới).
-    private var showsAccountBanner: Bool { return !Mat.active && onlySectionTitles == nil && !updateOnly }
+    private var showsAccountBanner: Bool { return !Mat.active && onlySectionTitles == nil }
 
     private func installAccountBanner() {
-        setGlassBar(left: [GlassBar.back(title: L("Quay lại"), target: self, action: #selector(closeSettingsScreen))])
         let banner = AccountBannerControl(cornerRadius: M3.cardRadius, fill: Theme.cellBackground)
-        banner.autoresizingMask = [.flexibleWidth]
         banner.addTarget(self, action: #selector(openAccountPage), for: .touchUpInside)
-        let header = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.width, height: AccountBannerControl.height + 12))
+        banner.autoresizingMask = []
+        let header = AccountBannerHeader(frame: CGRect(x: 0, y: 0, width: view.bounds.width, height: AccountBannerControl.height + 12))
         header.autoresizingMask = [.flexibleWidth]
-        banner.frame = CGRect(x: M3.sideInset, y: 4, width: header.bounds.width - 2 * M3.sideInset, height: AccountBannerControl.height)
+        header.banner = banner
         header.addSubview(banner)
         tableView.tableHeaderView = header
     }
-
-    @objc private func closeSettingsScreen() { RootViewController.shared?.closeSettings() }
 
     @objc private func openAccountPage() {
         Haptics.tap()
@@ -97,12 +100,6 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         if onlySectionTitles == nil || title == nil { title = L("Cài đặt") }
         navigationItem.largeTitleDisplayMode = .never
         view.backgroundColor = .clear
-        if updateOnly {
-            title = L("Cập nhật phần mềm")
-            view.backgroundColor = UIColor(white: 0.07, alpha: 1)
-            navigationItem.leftBarButtonItem = UIBarButtonItem(title: L("Xong"), style: .done, target: self, action: #selector(closeUpdateOnly))
-        }
-
         tableView.translatesAutoresizingMaskIntoConstraints = false
         tableView.backgroundColor = .clear
         tableView.separatorStyle = .none
@@ -132,25 +129,15 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         tableView.reloadData()
     }
 
-    @objc private func closeUpdateOnly() { dismiss(animated: true, completion: nil) }
-
     @objc private func updateStateChanged() {
         rebuild()
         tableView.reloadData()
     }
 
     private func rebuild() {
-        var updateRows: [Row] = [.version, .channel, .autoCheck, .checkNow]
-        if Updater.shared.available != nil {
-            updateRows.append(.updateAvailable)
-        }
-        if AppInfo.builtChannel == "dev" { updateRows.append(.backToStable) }
-        let channelFooter: String
-        if AppSettings.channel == .dev {
-            channelFooter = L("Kênh Nhà phát triển nhận bản dựng mới nhất sau mỗi lần cập nhật mã nguồn, có thể còn lỗi. Bản cập nhật được kiểm tra chữ ký và SHA-256 trước khi cho cài.")
-        } else {
-            channelFooter = L("Kênh Ổn định chỉ nhận các bản đã được phát hành chính thức. Bản cập nhật được kiểm tra chữ ký và SHA-256 trước khi cho cài.")
-        }
+        let updateRows: [Row] = [.version, .info(L("Phiên bản mod"), ModInfo.version),
+                                 .link(L("Tải bản mới (Mochy Custom)"), "GitHub", ModInfo.releasesPage)]
+        let channelFooter = L("Mochy Custom phát hành tại github.com/ndamod410/Mochy-iOS. Tải IPA hoặc DEB từ trang Releases rồi cài đè; không cần mật khẩu.")
         let installKind = AppInfo.isJailbreakInstall ? "Jailbreak (.deb)" : "Sideload (.ipa)"
         let builtChannel = AppInfo.builtChannel == "dev" ? L("Nhà phát triển") : L("Ổn định")
         var accountSections: [Section] = [Section(title: "Mochy Premium", footer: L("Nhập key để mở trang tuỳ chỉnh hồ sơ: màu tên, biểu ngữ, huy hiệu."), rows: [.premium])]
@@ -158,13 +145,13 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
             accountSections += [Section(title: L("Tài khoản"), footer: L("Đăng nhập để đồng bộ yêu thích, playlist, lịch sử nghe, cài đặt và danh sách bài đã tải giữa các máy."), rows: [.mochyAccount])]
         }
         sections = accountSections + [
-            Section(title: L("Giao diện"), footer: L("\"Tự động\" theo chế độ sáng/tối của hệ thống (iOS 13 trở lên). Trên iOS 12 chế độ tự động dùng giao diện tối. Liquid Glass tự bật trên iOS 17 trở lên (dưới iOS 17 dùng kính mờ cũ) và tắt khi bật lời bài hát hoặc Chế độ nguồn điện thấp."),
-                    rows: [.theme, .uiStyle, .dynamicAccent, .baseAccent, .font, .liquidGlass, .language]),
+            Section(title: L("Giao diện"), footer: L("\"Tự động\" theo chế độ sáng/tối của hệ thống (iOS 13 trở lên). Trên iOS 12 chế độ tự động dùng giao diện tối."),
+                    rows: [.theme, .uiStyle, .dynamicAccent, .baseAccent, .font, .language]),
             Section(title: L("Âm thanh"), footer: L("\"Cao nhất\" chọn luồng âm thanh bitrate cao nhất mà YouTube Music cung cấp (tối đa khoảng 256 kbps, định dạng nén). YouTube không có nhạc lossless thật nên Mochy không ghi nhãn Lossless. \"Tiết kiệm\" chọn bitrate thấp nhất. Áp dụng từ bài kế tiếp. Bài Apple Music (chọn nguồn Apple Music ở tab Tìm kiếm) do iOS phát nên có thể là Lossless hoặc Dolby Atmos: xem Tính năng › Apple Music."),
-                    rows: [.quality, .crossfade, .reverb, .translateLang, .hidePast, .videoBackdrop, .tasteAutoplay]),
+                    rows: [.quality, .crossfade, .reverb, .translateLang, .hidePast, .tasteAutoplay]),
             Section(title: L("Tính năng"), footer: nil, rows: [.recap, .importList, .appleMusic, .audioLab, .streamSources, .sourceSwitches, .advanced]),
             Section(title: L("Bộ nhớ"), footer: nil, rows: [.downloadsInfo, .clearDownloads, .clearHistory]),
-            Section(title: L("Dữ liệu"), footer: L("Sao lưu gồm yêu thích, playlist, lịch sử nghe và cài đặt (không gồm tệp nhạc đã tải). Tệp nằm trong Tệp ▸ Mochy ▸ MochyBackup. Khôi phục luôn là gộp, không xoá dữ liệu đang có. App tự sao lưu mỗi khi mở và trước khi cập nhật."),
+            Section(title: L("Dữ liệu"), footer: L("Sao lưu gồm yêu thích, playlist, lịch sử nghe và cài đặt (không gồm tệp nhạc đã tải). Tệp nằm trong Tệp ▸ Mochy Custom ▸ MochyCustomBackup. Khôi phục luôn là gộp, không xoá dữ liệu đang có. App tự sao lưu mỗi khi mở và trước khi cập nhật."),
                     rows: [.backup, .restore]),
             Section(title: L("Cập nhật phần mềm"), footer: channelFooter, rows: updateRows),
             Section(title: L("Thông tin bản dựng"), footer: nil, rows: [
@@ -178,10 +165,6 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
             ])
         ]
         if let only = onlySectionTitles { sections = sections.filter { $0.title.map(only.contains) ?? false } }
-        if updateOnly {
-            // Mở từ màn khóa vào app: chỉ có mục cập nhật (chọn kênh Ổn định/Nhà phát triển, kiểm tra bản mới) và giới thiệu/credit.
-            sections = sections.filter { $0.title == L("Cập nhật phần mềm") || $0.title == L("Giới thiệu") }
-        }
     }
 
     // MARK: - Bảng
@@ -384,24 +367,6 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
             cell.accessoryView = dot
             cell.accessoryType = .none
 
-        case .liquidGlass:
-            cell = M3Cell(style: .default, reuseIdentifier: nil)
-            cell.textLabel?.text = L("Liquid Glass (kính khúc xạ)")
-            let toggle = M3Switch()
-            toggle.isOn = LiquidGlass.userEnabled
-            toggle.addTarget(self, action: #selector(liquidGlassChanged(_:)), for: .valueChanged)
-            cell.accessoryView = toggle
-            cell.selectionStyle = .none
-
-        case .videoBackdrop:
-            cell = M3Cell(style: .default, reuseIdentifier: nil)
-            cell.textLabel?.text = L("Video làm nền khi phát (nếu có)")
-            let toggle = M3Switch()
-            toggle.isOn = AppSettings.videoBackdrop
-            toggle.addTarget(self, action: #selector(videoBackdropChanged(_:)), for: .valueChanged)
-            cell.accessoryView = toggle
-            cell.selectionStyle = .none
-
         case .tasteAutoplay:
             cell = M3Cell(style: .default, reuseIdentifier: nil)
             cell.textLabel?.text = L("Tự phát tiếp theo gu của bạn")
@@ -555,11 +520,6 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         NotificationCenter.default.post(name: .themeChanged, object: nil)
     }
 
-    @objc private func uiStyleChanged(_ sender: M3Segmented) {
-        UIStyle.material = sender.selectedSegmentIndex == 1
-        NotificationCenter.default.post(name: .themeChanged, object: nil)
-    }
-
     private func chooseLanguage() {
         let sheet = UIAlertController(title: L("Ngôn ngữ"), message: L("Áp dụng đầy đủ sau khi mở lại app."), preferredStyle: .actionSheet)
         for lang in [AppLanguage.auto, .vietnamese, .english] {
@@ -653,16 +613,8 @@ final class SettingsViewController: UIViewController, UITableViewDataSource, UIT
         NotificationCenter.default.post(name: .accentChanged, object: nil)
     }
 
-    @objc private func liquidGlassChanged(_ sender: M3Switch) {
-        LiquidGlass.userEnabled = sender.isOn
-    }
-
     @objc private func tasteAutoplayChanged(_ sender: M3Switch) {
         AppSettings.tasteAutoplay = sender.isOn
-    }
-
-    @objc private func videoBackdropChanged(_ sender: M3Switch) {
-        AppSettings.videoBackdrop = sender.isOn
     }
 
     @objc private func autoCheckChanged(_ sender: M3Switch) {

@@ -18,8 +18,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(pwd)"
 
-APP="MochyiOS"
-BUNDLE_ID="com.puc.mochyios"
+APP="MochyCustom"
+BUNDLE_ID="com.puc.mochy.nda.mod"
 VERSION="$(tr -d '[:space:]' < VERSION)"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
 BUILD_COMMIT="${BUILD_COMMIT:-local}"
@@ -74,15 +74,6 @@ BUILD_SEAL="$(printf '%s' "mochy|$BUILD_ORIGIN|$VERSION|puc.mochy.ios.seal" | sh
 cp -R app/Resources/. "$APPDIR/"
 echo "==> BuildGuard: origin=$(/usr/libexec/PlistBuddy -c "Print :MochyOrigin" "$APPDIR/Info.plist") version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APPDIR/Info.plist") seal=$(/usr/libexec/PlistBuddy -c "Print :MochySeal" "$APPDIR/Info.plist" | cut -c1-12)"
 
-echo "==> Compiling Metal shader (Liquid Glass)"
-if METAL_LOG="$(xcrun --sdk iphoneos metal -mios-version-min=12.0 -c app/Resources/LiquidGlass.metal -o "$OUT/LiquidGlass.air" 2>&1 \
-     && xcrun --sdk iphoneos metallib "$OUT/LiquidGlass.air" -o "$APPDIR/LiquidGlass.metallib" 2>&1)"; then
-  echo "LiquidGlass.metallib OK"
-else
-  echo "$METAL_LOG"
-  if echo "$METAL_LOG" | grep -q "error:"; then echo "Shader có lỗi biên dịch"; exit 1; fi
-  echo "WARNING: không có bộ biên dịch Metal; app sẽ biên dịch shader từ mã nguồn lúc chạy"
-fi
 echo "==> Compiling Metal shader (nền động)"
 if METAL_LOG="$(xcrun --sdk iphoneos metal -mios-version-min=12.0 -c app/Resources/WarpBackground.metal -o "$OUT/WarpBackground.air" 2>&1 \
      && xcrun --sdk iphoneos metallib "$OUT/WarpBackground.air" -o "$APPDIR/WarpBackground.metallib" 2>&1)"; then

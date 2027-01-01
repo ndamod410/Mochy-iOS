@@ -24,7 +24,7 @@ final class IconScopeControl: UIControl {
             b.setImage(icon.withRenderingMode(.alwaysTemplate), for: .normal)
             b.tag = i
             b.addTarget(self, action: #selector(tapped(_:)), for: .touchUpInside)
-            b.accessibilityLabel = [L("Nhạc"), L("Sách"), L("Tài khoản")][min(i, 2)]
+            b.accessibilityLabel = [L("Nhạc"), L("Tài khoản")][min(i, 1)]
             addSubview(b)
             buttons.append(b)
         }

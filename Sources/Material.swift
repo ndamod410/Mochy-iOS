@@ -14,12 +14,11 @@ import ObjectiveC
 
 /// Kiểu giao diện: Gốc (iOS của Mochy Remake), Material 3, hoặc Android (sao chép Mochy Music Android).
 enum Skin: Int {
-    case original = 0, material = 1, android = 2
+    case original = 0, android = 2   // 1 (Material 3) đã gỡ
 
     var title: String {
         switch self {
         case .original: return "Mochy Remake"
-        case .material: return "Material 3"
         case .android: return L("Gốc")
         }
     }
@@ -27,7 +26,6 @@ enum Skin: Int {
     var detail: String {
         switch self {
         case .original: return L("Giao diện iOS kính mờ của Mochy Remake.")
-        case .material: return L("Material 3 Expressive: thẻ bo tròn, chuyển động lò xo.")
         case .android: return L("Giao diện chuẩn của Mochy: nền đen/trắng thuần, thẻ xám phẳng.")
         }
     }
@@ -35,14 +33,13 @@ enum Skin: Int {
 
 /// Các màn hình có thể chọn kiểu riêng (mặc định theo kiểu chung).
 enum SkinScreen: String, CaseIterable {
-    case home, library, search, books, settings, player
+    case home, library, search, settings, player
 
     var title: String {
         switch self {
         case .home: return L("Trang chủ")
         case .library: return L("Thư viện")
         case .search: return L("Tìm kiếm")
-        case .books: return L("Sách")
         case .settings: return L("Cài đặt")
         case .player: return L("Trình phát")
         }
@@ -69,17 +66,11 @@ enum UIStyle {
         get {
             migrateSkinNaming()
             if let raw = UserDefaults.standard.object(forKey: "ui.skin") as? Int, let s = Skin(rawValue: raw) { return s }
-            return UserDefaults.standard.bool(forKey: "ui.material") ? .material : .android
+            return .android
         }
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: "ui.skin")
-            UserDefaults.standard.set(newValue == .material, forKey: "ui.material")
         }
-    }
-
-    static var material: Bool {
-        get { return skin == .material }
-        set { skin = newValue ? .material : .original }
     }
 
     static var android: Bool { return skin == .android }
@@ -128,7 +119,7 @@ enum MatSpeed { case fast, normal, slow }
 // MARK: - Chuyển động (lò xo Expressive + đường cong chuẩn của Material 3)
 
 enum Mat {
-    static var active: Bool { return UIStyle.material }
+    static var active: Bool { return false }   // kiểu Material 3 đã gỡ
     static var reduceMotion: Bool { return UIAccessibility.isReduceMotionEnabled }
 
     struct Spec { let damping: CGFloat; let stiffness: CGFloat }

@@ -5,7 +5,7 @@ import UIKit
 
 final class SkinStudioViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
     private let tableView = UITableView(frame: .zero, style: .grouped)
-    private let skins: [Skin] = [.android, .original, .material]
+    private let skins: [Skin] = [.android, .original]
 
     override func viewDidLoad() {
         super.viewDidLoad()

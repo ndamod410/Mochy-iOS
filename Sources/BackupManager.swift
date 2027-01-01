@@ -31,7 +31,7 @@ enum BackupManager {
 
     static var directory: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("MochyBackup", isDirectory: true)
+        let dir = docs.appendingPathComponent("MochyCustomBackup", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
         return dir
     }

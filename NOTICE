@@ -33,3 +33,5 @@ Liquid Glass research note:
 Fonts and look:
 - Inter (Rasmus Andersson, SIL Open Font License 1.1) is bundled in app/Resources/Fonts for the "Mochy Android" appearance.
   The Android look (colors, type, shapes, motion values) follows realidkroo/mochy-music (GPL-3.0).
+
+Mochy Custom: modified from Mochy Remake by NDAMOD (2026-12-31). Original author: Pucpucpuc (HGPhutJB). GPL-3.0.

@@ -194,14 +194,10 @@ final class NowPlayingViewController: UIViewController {
     private let artFade = CAGradientLayer()
     private let posterMask = CAShapeLayer()
     private let posterRing = PosterRingView()
-    private var posterWasPlaying = false
     private let posterOverlay = PosterOverlayView()
     private var posterHiddenViews: [UIView] = []
     private var posterTimer: Timer?
-    private let ipodView = IpodPlayerView()
-    private var ipodOn: Bool { return UIStyle.android && AppSettings.playerStyle == .ipod }
     private var posterOn: Bool { return UIStyle.android && AppSettings.posterPlayer }
-    private let video = VideoBackdrop()
     private let fluidView = FluidBackgroundView()
     private let posterRim: CAGradientLayer = {
         let g = CAGradientLayer()
@@ -259,7 +255,6 @@ final class NowPlayingViewController: UIViewController {
     private var posterTopTimer: Timer?
     private var posterTopHidden = false
     private var suppressSeekUntil = Date.distantPast
-    private var videoReady = false
 
     /// Ảnh bìa lớn (dùng cho hiệu ứng bay giữa thanh phát nhỏ và màn hình đang phát).
     var artImageView: UIImageView { return artView }
@@ -273,7 +268,7 @@ final class NowPlayingViewController: UIViewController {
     /// Chỗ ảnh bìa bay đi/đến và hình ở đó: bìa lớn, hoặc ảnh nhỏ cạnh tên bài khi đang bật lời. `top`: độ bo 2 góc trên
     /// của bìa lớn. nil: không bay (kiểu iPod, xoay ngang, lời phủ toàn màn).
     func coverAnchor(top: CGFloat) -> CoverAnchor? {
-        guard !isLandscape, !ipodOn else { return nil }
+        guard !isLandscape else { return nil }
         switch mode {
         case .cover:
             guard artView.layer.mask === posterMask else {
@@ -301,7 +296,7 @@ final class NowPlayingViewController: UIViewController {
     /// `sliding`: đang trượt hoặc kéo, nền gốc phải trong suốt để góc bo lộ màn phía sau.
     func setCard(radius: CGFloat, sliding: Bool) {
         view.backgroundColor = sliding ? .clear : .black
-        for layerView in [mediaView, fluidView, topShade, stage, ipodView] as [UIView] {
+        for layerView in [mediaView, fluidView, topShade, stage] as [UIView] {
             layerView.clipsToBounds = true
             layerView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
             layerView.layer.cornerRadius = radius
@@ -368,15 +363,12 @@ final class NowPlayingViewController: UIViewController {
         if !didAppearOnce {
             didAppearOnce = true
             if mode == .cover { fluidView.setReveal(.band, animated: true) }
-            refreshVideo()
         }
         wakePosterTop()
     }
 
     deinit {
-        LiquidGlass.suspended = false
         idleTimer?.invalidate()
-        video.stop()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -388,9 +380,7 @@ final class NowPlayingViewController: UIViewController {
         setSpectrum(false)
         super.viewDidDisappear(animated)
         lyricsView.setRunning(false)
-        LiquidGlass.suspended = false
         idleTimer?.invalidate()
-        video.stop()
     }
 
     override func viewDidLayoutSubviews() {
@@ -428,7 +418,6 @@ final class NowPlayingViewController: UIViewController {
         posterOverlay.frame = view.bounds
         posterOverlay.unit = pu
         syncPoster()
-        video.layer.frame = mediaView.bounds
         // Poster: dải mờ/tối chỉ bắt đầu dưới bìa, không phủ lên bìa (trước đây làm bìa bị tối và như bị cắt).
         let bandTop = poster ? artH : h * 0.42 + (artH - min(w, h))
         bandBlur.frame = CGRect(x: 0, y: bandTop, width: w, height: h - bandTop)
@@ -466,17 +455,6 @@ final class NowPlayingViewController: UIViewController {
 
     /// Kiểu Poster: ở chế độ bìa dọc thì ẩn tên bài, thanh tiến trình và hàng nút cũ, hiện lớp phủ Poster; thoát chế độ thì trả lại đúng các view đã ẩn.
     private func syncPoster() {
-        let ipodActive = ipodOn && !isLandscape
-        if ipodActive {
-            if ipodView.superview !== view {
-                ipodView.onClose = { [weak self] in self?.dismiss(animated: true, completion: nil) }
-                ipodView.frame = view.bounds
-                ipodView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                view.addSubview(ipodView)
-            }
-            view.bringSubviewToFront(ipodView)
-        }
-        ipodView.isHidden = !ipodActive
         let active = posterOn && !isLandscape && mode == .cover
         posterOverlay.isHidden = !active
         for g in [chevron, contextPill, moreGlass] { g.softness = active ? 0.5 : 1 }
@@ -508,7 +486,7 @@ final class NowPlayingViewController: UIViewController {
         let engine = PlayerEngine.shared
         let t = engine.livePosition
         posterOverlay.setLines(lyricsView.syncedLines)
-        if engine.duration > 0 { posterRing.value = min(1, max(0, t / engine.duration)) }
+        if engine.duration > 0 { posterRing.setProgress(t / engine.duration, duration: engine.duration) }
     }
 
     // MARK: - Dựng giao diện
@@ -535,17 +513,6 @@ final class NowPlayingViewController: UIViewController {
         artFade.colors = [UIColor.white.cgColor, UIColor.white.cgColor, UIColor.clear.cgColor]
         artFade.locations = [0, 0.8, 1]
         artView.layer.mask = artFade
-        video.layer.opacity = 0
-        mediaView.layer.addSublayer(video.layer)
-        video.onReadyChanged = { [weak self] ready in
-            guard let self = self else { return }
-            self.videoReady = ready
-            CATransaction.begin()
-            CATransaction.setAnimationDuration(0.6)
-            self.video.layer.opacity = ready ? 1 : 0
-            CATransaction.commit()
-        }
-
         fluidView.frame = view.bounds
         fluidView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         fluidView.setReveal(.hidden, animated: false)
@@ -600,6 +567,8 @@ final class NowPlayingViewController: UIViewController {
         view.addSubview(infoA)
         view.addSubview(infoB)
         infoA.checkButton.addTarget(self, action: #selector(likeTapped(_:)), for: .touchUpInside)
+        infoA.downloadButton.addTarget(self, action: #selector(downloadTapped), for: .touchUpInside)
+        posterOverlay.downloadButton.addTarget(self, action: #selector(downloadTapped), for: .touchUpInside)
         infoB.checkButton.addTarget(self, action: #selector(likeTapped(_:)), for: .touchUpInside)
         infoB.translateButton.addTarget(self, action: #selector(translateTapped), for: .touchUpInside)
 
@@ -831,7 +800,6 @@ final class NowPlayingViewController: UIViewController {
         let chromeViews = chromeTop + chromeBottom
         if new != .immersive { chromeViews.forEach { $0.isUserInteractionEnabled = true } }
         fluidView.setReveal(lyr ? .full : .band, animated: animated)
-        if lyr { video.pause() }   // lời phủ kín thì không cần giải mã video phía sau
         let changes = {
             self.mediaView.alpha = lyr ? 0 : 1
             self.fluidView.alpha = lyr ? 1 : (self.backdropLight ? 0 : 1)
@@ -867,9 +835,7 @@ final class NowPlayingViewController: UIViewController {
         infoA.isUserInteractionEnabled = new == .cover
         infoB.isUserInteractionEnabled = new == .lyrics
         lyricsView.setRunning(lyr)
-        LiquidGlass.suspended = lyr   // bật lời: tắt Liquid Glass (dùng blur cũ) để lời đạt khung hình tối đa
         if lyr {
-            video.pause()
         } else {
             timeChanged()
         }
@@ -945,7 +911,6 @@ final class NowPlayingViewController: UIViewController {
         lyricsView.alpha = landscapeLyrics ? 1 : 0
         lyricsView.isUserInteractionEnabled = landscapeLyrics
         if !landscapeLyrics { lyricsView.setRunning(false) }   // không lời: dừng cập nhật lời để dành khung hình
-        LiquidGlass.suspended = landscapeLyrics
         lyricsView.anchorFraction = PadLayout.styled ? 0.4 : 0.33
         lyricsView.immersive = false
     }
@@ -1071,14 +1036,13 @@ final class NowPlayingViewController: UIViewController {
             infoB.thumb.image = nil
             lyricsVideoId = nil
             shownLyrics = nil
-            video.stop()
             if mode != .cover || posterOn { loadLyrics() }
         }
         let liked = Library.shared.isLiked(song)
         let explicit = song.explicit ?? false
         infoA.set(title: song.title, artist: artistLine(song), explicit: explicit, liked: liked)
         infoB.set(title: song.title, artist: artistLine(song), explicit: explicit, liked: liked)
-        posterWasPlaying = false   // bài mới: cho thanh thời lượng nở ra lại
+        posterRing.resetProgress()
         posterOverlay.set(title: song.title, artist: artistLine(song), liked: liked)
 
         let context = engine.contextTitle ?? L("Đang phát")
@@ -1120,9 +1084,8 @@ final class NowPlayingViewController: UIViewController {
         playButton.setImageAnimated(showsPause ? Icons.pause(64) : Icons.play(64), key: showsPause ? "pause" : "play")
         posterOverlay.setPlaying(showsPause)
         posterRing.playing = showsPause
-        // Thanh thời lượng tự nở ra 3 giây mỗi khi nhạc bắt đầu phát hoặc sang bài mới (StartPeekMs của Android).
-        if posterOn, showsPause, !posterWasPlaying, !posterRing.isDragging { posterRing.peek(for: 3) }
-        posterWasPlaying = showsPause
+        posterRing.tint = PlayerTint.progress
+        updateDownloadButtons()
         shuffleButton.tintColor = engine.shuffleOn ? NowPlayingViewController.green : iconColor.withAlphaComponent(0.7)
         shuffleDot.alpha = engine.shuffleOn && mode != .immersive ? 1 : 0
         switch engine.repeatMode {
@@ -1136,7 +1099,6 @@ final class NowPlayingViewController: UIViewController {
             repeatButton.setImage(Icons.repeatOne(28), for: .normal)
             repeatButton.tintColor = NowPlayingViewController.green
         }
-        refreshVideo()
         timeChanged()
         if isLandscape { syncStage() }
     }
@@ -1187,10 +1149,24 @@ final class NowPlayingViewController: UIViewController {
         infoA.set(title: song.title, artist: artistLine(song), explicit: explicit, liked: liked)
         infoB.set(title: song.title, artist: artistLine(song), explicit: explicit, liked: liked)
         posterOverlay.set(title: song.title, artist: artistLine(song), liked: liked)
+        updateDownloadButtons()
         if isLandscape { syncStageModes() }
     }
 
     /// Dòng nghệ sĩ ở màn hình đang phát: bài Apple Music có huy hiệu chất lượng (Lossless / Dolby Atmos) nối phía sau.
+    private func updateDownloadButtons() {
+        guard let song = PlayerEngine.shared.currentSong else { return }
+        let state: DownloadBadge.State? = song.isStreamOnly ? nil : DownloadBadge.state(for: song)
+        infoA.downloadButton.isHidden = state == nil
+        if let state = state { infoA.downloadButton.setImage(DownloadBadge.image(state, side: 19), for: .normal) }
+        posterOverlay.setDownload(state)
+    }
+
+    @objc private func downloadTapped() {
+        guard let song = PlayerEngine.shared.currentSong, !song.isStreamOnly else { return }
+        DownloadBadge.tapped(song: song, from: self) { [weak self] in self?.updateDownloadButtons() }
+    }
+
     private func artistLine(_ song: Song) -> String {
         guard let badge = song.appleBadge else { return song.artist }
         return song.artist + "  ·  " + badge
@@ -1205,16 +1181,13 @@ final class NowPlayingViewController: UIViewController {
                 progress.value = fraction
             }
             if posterOn {
-                posterRing.value = fraction
-                posterRing.elapsedText = formatTime(engine.currentTime)
-                posterRing.totalText = total > 0 ? formatTime(total) : "-:--"
+                posterRing.setProgress(fraction, duration: total)
                 syncPoster()
                 posterOverlay.setLines(lyricsView.syncedLines)
             }
             elapsedLabel.text = formatTime(engine.currentTime)
             remainingLabel.text = total > 0 ? "-" + formatTime(max(0, total - engine.currentTime)) : "-:--"
         }
-        if mode == .cover && !isLandscape { video.sync(position: engine.livePosition, playing: engine.isPlaying) }
         if isLandscape {
             let total = engine.duration
             stage.setTime(fraction: total > 0 ? min(1, engine.currentTime / total) : 0,
@@ -1229,36 +1202,6 @@ final class NowPlayingViewController: UIViewController {
         elapsedLabel.text = formatTime(value * total)
         remainingLabel.text = "-" + formatTime(max(0, total - value * total))
         if ended { engine.seek(to: value * total) }
-    }
-
-    /// Có MV thì bắt buộc dùng video làm nền (nếu bật trong Cài đặt); không có thì giữ ảnh bìa.
-    private func refreshVideo() {
-        // Chờ màn hình hiện xong mới tải/giải mã video để hiệu ứng mở không bị giật.
-        guard didAppearOnce else { return }
-        let engine = PlayerEngine.shared
-        guard AppSettings.videoBackdrop, let song = engine.currentSong else {
-            if video.key != nil { video.stop() }
-            return
-        }
-        // 1) Canvas của Spotify (nếu đã nhập sp_dc và bài có Canvas).
-        if SpotifyCanvas.isConfigured {
-            let state = SpotifyCanvas.shared.cached(song.videoId)
-            if let known = state {
-                if let url = known {
-                    let key = song.videoId + "|canvas|" + url.absoluteString
-                    if video.key != key { video.load(url: url, userAgent: LyricsHTTP.browserUA, key: key, position: 0, loop: true) }
-                    return
-                }
-            } else {
-                SpotifyCanvas.shared.request(song, duration: engine.duration) { [weak self] _ in
-                    guard PlayerEngine.shared.currentSong == song else { return }
-                    self?.refreshVideo()
-                }
-            }
-        }
-        // Không tự đổi sang MV YouTube nữa: khung 16:9 phủ kín màn hình bị phóng to và nhảy cảnh so với ảnh bìa.
-        // Không có Canvas thì giữ nguyên ảnh bìa.
-        if video.key != nil { video.stop() }
     }
 
     private func loadLyrics() {
@@ -1348,6 +1291,8 @@ final class NowPlayingViewController: UIViewController {
 
     /// Nút reverb được tô màu xanh khi đang bật (không còn gạch dưới).
     @objc private func accentRefresh() {
+        posterRing.tint = PlayerTint.progress
+        if AppSettings.lyricThemeColor { posterOverlay.reloadLyricStyle(); lyricsView.reloadStyle() }
         shuffleDot.backgroundColor = NowPlayingViewController.green
         applyIconTints()
         stateChanged()
@@ -1428,6 +1373,11 @@ final class NowPlayingViewController: UIViewController {
         }))
         items.append(.segmented(title: L("Cỡ chữ lời"), options: [L("Nhỏ"), L("Vừa"), L("Lớn")], selected: AppSettings.lyricScaleIndex, set: { [weak self] i in
             AppSettings.lyricScaleIndex = i
+            self?.posterOverlay.reloadLyricStyle()
+            self?.lyricsView.reloadStyle()
+        }))
+        items.append(.toggle(icon: Icons.lyrics(22), title: L("Lời theo màu chủ đề"), get: { AppSettings.lyricThemeColor }, set: { [weak self] on in
+            AppSettings.lyricThemeColor = on
             self?.posterOverlay.reloadLyricStyle()
             self?.lyricsView.reloadStyle()
         }))

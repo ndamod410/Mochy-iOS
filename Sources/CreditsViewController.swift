@@ -22,6 +22,9 @@ final class CreditsViewController: UIViewController, UITableViewDataSource, UITa
     }
 
     private let blocks: [Block] = [
+        Block(title: L("Bản mod"),
+              footer: nil,
+              items: [Item(title: "Custom by NDAMOD😎", detail: ModInfo.version, url: "https://github.com/ndamod410/Mochy-iOS")]),
         Block(title: L("Tác giả Mochy Remake"),
               footer: nil,
               items: [Item(title: "pucpucpuc", detail: L("Tác giả"), url: nil)]),

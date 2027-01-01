@@ -15,39 +15,21 @@ final class RootViewController: UIViewController {
     private let contentView = UIView()
     /// Gradient động mờ phủ nhẹ lên các tab: màu theo bài đang phát, chưa có bài thì theo màu nhấn mặc định.
     private let ambient = WarpBackgroundView()
-    /// Ảnh tĩnh của nền nằm dưới lớp Metal: Liquid Glass chụp nền bằng layer.render(in:) vốn bỏ qua CAMetalLayer, nên cần bản này để kính thấy gradient.
-    private let ambientProxy = UIImageView()
     private let proxyVeil = UIView()
     private var ambientToken = 0
-    private let tabBar: UIView & TabBarControl = {
-        if Mat.active {
-            return MaterialNavBar(icons: [Icons.home(24), Icons.library(24), Icons.book(24), Icons.sliders(24), Icons.search(24)],
-                                  titles: [L("Trang chủ"), L("Thư viện"), L("Sách"), L("Cài đặt"), L("Tìm kiếm")])
-        }
-        // iPad: thanh tab có chữ nằm cạnh biểu tượng như bản demo; iPhone giữ thanh chỉ biểu tượng.
-        return FloatingTabBar(icons: [Icons.home(25), Icons.library(25), Icons.book(25)],
-                              titles: PadLayout.device ? [L("Trang chủ"), L("Thư viện"), L("Sách")] : [])
-    }()
+    private let tabBar: UIView & TabBarControl = FloatingTabBar(icons: [Icons.home(25), Icons.library(25), Icons.sliders(25)],
+                                                                titles: PadLayout.device ? [L("Trang chủ"), L("Thư viện"), L("Cài đặt")] : [])
     /// iPad: thanh dưới luôn một hàng [thanh tab | thanh phát (kèm nút bài trước) | Tìm kiếm], cuộn không thu gọn.
     private let padBar = !Mat.active && PadLayout.device
     private var tabBottom: NSLayoutConstraint?
-    /// Nút Tìm kiếm tròn riêng bên phải, luôn hiện (thanh tab | Tìm kiếm; khi thu gọn: Trang chủ tròn | thanh phát | Tìm kiếm).
-    static let searchIndex = 4
-    /// Màn hình Cài đặt (thứ tự trong `controllers`). Thanh tab nổi không có mục này: mở bằng nút ở Trang chủ (`openSettings`).
-    static let settingsIndex = 3
+    /// Thứ tự trong `controllers`: Trang chủ, Thư viện, Cài đặt (đều có trên thanh tab), Tìm kiếm (nút tròn riêng).
+    static let settingsIndex = 2
+    static let searchIndex = 3
 
-    /// Vị trí trên thanh tab: thanh nổi chỉ có Trang chủ / Thư viện / Sách nên Cài đặt và Tìm kiếm không mục nào sáng (-1);
-    /// thanh Material có đủ 5 mục.
-    private static func barIndex(for index: Int) -> Int {
-        if Mat.active { return index }
-        return index == settingsIndex || index == searchIndex ? -1 : index
-    }
+    private static func barIndex(for index: Int) -> Int { return index == searchIndex ? -1 : index }
 
-    /// Màn nào được nhớ làm "tab trước đó" để thanh thu gọn hiện icon đúng và nút quay lại của Cài đặt biết đường về.
-    private static func remembersAsLastTab(_ index: Int) -> Bool {
-        if Mat.active { return index != searchIndex }
-        return index != searchIndex && index != settingsIndex
-    }
+    /// Màn nào được nhớ làm "tab trước đó" để thanh thu gọn hiện đúng biểu tượng.
+    private static func remembersAsLastTab(_ index: Int) -> Bool { return index != searchIndex }
     private let searchCircle = GlassCircleButton(icon: Icons.search(25))
     /// Nút Shazam: khi thanh tab thu gọn ở trang Tìm kiếm, nó thay chỗ nút tìm kiếm ở góc phải dưới.
     private let shazamCircle = GlassCircleButton(icon: Icons.mic(22))
@@ -62,8 +44,6 @@ final class RootViewController: UIViewController {
     private var tabLeading: NSLayoutConstraint!
     private var miniExpanded: [NSLayoutConstraint] = []
     private var miniCompact: [NSLayoutConstraint] = []
-    private var scrollObservation: NSKeyValueObservation?
-    private var lastOffsetY: CGFloat = 0
     private var adaptTimer: Timer?
     private var transitionToken = 0
 
@@ -108,7 +88,7 @@ final class RootViewController: UIViewController {
         RootViewController.shared = self
         view.backgroundColor = Theme.background
 
-        let roots: [UIViewController] = [HomeViewController(), LibraryViewController(), BooksViewController(),
+        let roots: [UIViewController] = [HomeViewController(), LibraryViewController(),
                                          UIStyle.android ? AndroidSettingsHubViewController() : SettingsViewController(),
                                          SearchViewController()]
         controllers = roots.map { vc in
@@ -124,15 +104,14 @@ final class RootViewController: UIViewController {
         view.addSubview(contentView)
         ambient.frame = view.bounds
         ambient.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        ambient.isCovered = { [weak self] in self?.presentedViewController != nil || AppLock.isLocked }
+        ambient.isCovered = { [weak self] in self?.presentedViewController != nil }
         ambient.alpha = 0
-        for v in [ambientProxy, proxyVeil] {
+        for v in [proxyVeil] {
             v.frame = view.bounds
             v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             v.isUserInteractionEnabled = false
             view.insertSubview(v, belowSubview: contentView)
         }
-        ambientProxy.contentMode = .scaleToFill
         view.insertSubview(ambient, belowSubview: contentView)   // các tab trong suốt nên gradient nằm phía sau, tan dần xuống nền
         embed(controllers[selectedIndex])
 
@@ -173,6 +152,8 @@ final class RootViewController: UIViewController {
         tabTrailing = tabBar.trailingAnchor.constraint(equalTo: Mat.active ? view.trailingAnchor : searchCircle.leadingAnchor, constant: Mat.active ? 0 : -8)
         tabWidth = tabBar.widthAnchor.constraint(equalToConstant: FloatingTabBar.height)
         let miniHeight = mini.heightAnchor.constraint(equalToConstant: padBar ? FloatingTabBar.height : MiniPlayerView.height)
+        miniHeightConstraint = miniHeight
+        mini.onSwipeCollapse = { [weak self] collapse in self?.setCompact(collapse) }
         miniExpanded = [
             mini.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
             mini.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
@@ -222,7 +203,11 @@ final class RootViewController: UIViewController {
             ] + miniExpanded)
         }
         tabBar.backdrop = contentView
-        tabBar.onTapWhileCollapsed = { [weak self] in self?.setCompact(false) }
+        // Chỉ vuốt mini player mới thu/phóng; chạm viên tròn đã thu gọn thì về tab trước đó.
+        tabBar.onTapWhileCollapsed = { [weak self] in
+            guard let self = self else { return }
+            self.select(self.lastTabIndex, animated: true)
+        }
         tabBar.select(RootViewController.barIndex(for: selectedIndex), animated: false)
         searchCircle.setSelected(selectedIndex == RootViewController.searchIndex)
         applyInsets(animated: false)
@@ -232,12 +217,9 @@ final class RootViewController: UIViewController {
         center.addObserver(self, selector: #selector(accentChanged), name: .accentChanged, object: nil)
         center.addObserver(self, selector: #selector(playbackFailed(_:)), name: .playerFailed, object: nil)
         center.addObserver(self, selector: #selector(downloadFailed(_:)), name: .downloadFailed, object: nil)
-        center.addObserver(self, selector: #selector(handleUpdateState), name: .updateStateChanged, object: nil)
         playerChanged()
         refreshAmbient()
-        handleUpdateState()
         controllers.forEach { $0.delegate = self }
-        attachScrollObserver()
     }
 
     /// Người mới cài: hiện màn thiết lập một lần.
@@ -252,7 +234,13 @@ final class RootViewController: UIViewController {
         setNeedsStatusBarAppearanceUpdate()
         super.viewDidAppear(animated)
         BuildGuard.enforce(over: self)   // điểm kiểm tra thứ hai của BuildGuard, đừng gỡ (xem AGENTS.md)
-        presentOnboardingIfNeeded()
+        if WelcomeNotice.shouldShow {
+            if presentedViewController == nil {
+                WelcomeNotice.present(from: self) { [weak self] in self?.presentOnboardingIfNeeded() }
+            }
+        } else {
+            presentOnboardingIfNeeded()
+        }
         // Bản trước có thể đã đổi sang biểu tượng Giáng sinh (đã gỡ): trả về biểu tượng gốc.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             if UIApplication.shared.supportsAlternateIcons, UIApplication.shared.alternateIconName != nil {
@@ -273,25 +261,19 @@ final class RootViewController: UIViewController {
         adaptTimer = nil
     }
 
-    // MARK: - Thu gọn thanh tab khi cuộn
+    // MARK: - Thu gọn / mở rộng (chỉ khi người dùng vuốt mini player)
 
     private var compact = false
     private var lastTabIndex = 0
-    private var travel: CGFloat = 0
-    private var lastToggle = Date.distantPast
-
-    /// Đổi trạng thái do cuộn: có thời gian nghỉ để hiệu ứng lò xo chạy xong, tránh nhấp nháy.
-    private func requestCompact(_ value: Bool) {
-        guard !Mat.active, !padBar, !landscape, value != compact, Date().timeIntervalSince(lastToggle) > 0.7 else { return }
-        lastToggle = Date()
-        setCompact(value)
-    }
+    private var miniHeightConstraint: NSLayoutConstraint?
 
     private func setCompact(_ value: Bool) {
-        guard value != compact else { return }
+        guard value != compact, !Mat.active, !padBar, !landscape, !value || miniVisible else { return }
         compact = value
+        Haptics.tap()
         tabBar.setCollapsed(value, animated: true)
         applyRowMode(animated: true)
+        applyInsets(animated: true)
         updateShazamSwap(animated: true)
     }
 
@@ -335,6 +317,7 @@ final class RootViewController: UIViewController {
             return
         }
         let row = rowMode
+        miniHeightConstraint?.constant = row ? FloatingTabBar.height : MiniPlayerView.height
         mini.setCompact(row, animated: animated, keepTitle: landscape && !compact)
         if row {
             NSLayoutConstraint.deactivate(miniExpanded)
@@ -390,62 +373,13 @@ final class RootViewController: UIViewController {
         coordinator.animate(alongsideTransition: { _ in self.setLandscape(size.width > size.height) }, completion: nil)
     }
 
-    /// Chuyển sang tab Tìm kiếm ở phạm vi "Sách" (nút "Tìm sách" ở tab Sách).
-    func openBookSearch() {
-        setCompact(false)
-        select(RootViewController.searchIndex, animated: true)
-        (controllers[RootViewController.searchIndex].viewControllers.first as? SearchViewController)?.activateBooksScope()
-    }
-
     @objc private func searchCircleTapped() {
         Haptics.tap()
-        setCompact(false)
         select(RootViewController.searchIndex, animated: true)
     }
 
-    /// Mở màn hình Cài đặt (nút cài đặt ở góc trên phải Trang chủ). Thanh tab nổi không có mục Cài đặt nên không mục nào sáng.
     func openSettings() {
-        Haptics.tap()
-        setCompact(false)
         select(RootViewController.settingsIndex, animated: true)
-    }
-
-    /// Rời Cài đặt (nút quay lại): về lại tab đang dùng trước đó (Trang chủ / Thư viện / Sách).
-    func closeSettings() {
-        guard selectedIndex == RootViewController.settingsIndex else { return }
-        Haptics.tap()
-        select(lastTabIndex, animated: true)
-    }
-
-    private func primaryScroll(in v: UIView) -> UIScrollView? {
-        if let s = v as? UIScrollView { return s }
-        for sub in v.subviews { if let s = primaryScroll(in: sub) { return s } }
-        return nil
-    }
-
-    fileprivate func attachScrollObserver() {
-        scrollObservation = nil
-        guard let top = controllers[selectedIndex].topViewController, top.isViewLoaded,
-              let scroll = primaryScroll(in: top.view) else { return }
-        lastOffsetY = scroll.contentOffset.y
-        travel = 0
-        scrollObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] s, _ in
-            LiquidGlassEngine.shared.wake()
-            guard let self = self, s.isTracking || s.isDecelerating else { return }
-            let y = s.contentOffset.y
-            let top = -s.adjustedContentInset.top
-            let maxY = max(top, s.contentSize.height - s.bounds.height + s.adjustedContentInset.bottom)
-            // Đàn hồi ở hai đầu danh sách không được tính (làm thanh thụt ra thụt vào).
-            if y < top - 1 || y > maxY + 1 { self.lastOffsetY = y; return }
-            let dy = y - self.lastOffsetY
-            self.lastOffsetY = y
-            if dy == 0 { return }
-            if (dy > 0) != (self.travel > 0) { self.travel = 0 }
-            self.travel += dy
-            if y <= top + 12 { self.requestCompact(false) }
-            else if self.travel > 56 && y > top + 80 { self.requestCompact(true); self.travel = 0 }
-            else if self.travel < -56 { self.requestCompact(false); self.travel = 0 }
-        }
     }
 
     // MARK: - Chuyển tab
@@ -459,14 +393,12 @@ final class RootViewController: UIViewController {
     }
 
     func select(_ index: Int, animated: Bool) {
-        if index == RootViewController.searchIndex && compact { setCompact(false) }
         guard index >= 0 && index < controllers.count else { return }
         if index == selectedIndex {
             // Chạm lại tab hiện tại: quay về màn hình đầu của tab.
             controllers[index].popToRootViewController(animated: true)
             return
         }
-        LiquidGlassEngine.shared.invalidate()
         let old = controllers[selectedIndex]
         let new = controllers[index]
         selectedIndex = index
@@ -475,10 +407,8 @@ final class RootViewController: UIViewController {
         tabBar.select(RootViewController.barIndex(for: index), animated: animated)
         searchCircle.setSelected(index == RootViewController.searchIndex)
         applyInsets(animated: false)
-        setCompact(false)
         updateShazamSwap(animated: false)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            self?.attachScrollObserver()
             self?.tabBar.adaptToBackdrop()
         }
 
@@ -510,11 +440,6 @@ final class RootViewController: UIViewController {
 
     /// Đưa các tab về trạng thái chuẩn: chỉ tab đang chọn hiện (rõ nét, đúng chỗ), các tab khác gỡ khỏi màn hình.
     private func settleTabs() {
-        defer {
-            // Các tab cũ vừa được gỡ khỏi màn hình: bỏ ảnh nền kính cũ (thanh tab từng hiện lại ảnh của tab trước).
-            LiquidGlassEngine.shared.invalidate()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { LiquidGlassEngine.shared.invalidate() }
-        }
         for (i, nav) in controllers.enumerated() {
             if i == selectedIndex {
                 nav.view.layer.removeAllAnimations()
@@ -541,7 +466,7 @@ final class RootViewController: UIViewController {
     /// Chừa chỗ ở đáy cho thanh tab nổi (và thanh phát nhỏ) để danh sách không bị che.
     private func applyInsets(animated: Bool) {
         var bottom = Mat.active ? MaterialNavBar.contentHeight : FloatingTabBar.height + 16
-        if miniVisible && !landscape { bottom += MiniPlayerView.height + 8 }
+        if miniVisible && !landscape && !compact { bottom += MiniPlayerView.height + 8 }
         // iPad: thanh phát cùng hàng với thanh tab; chỉ chừa phần thanh dưới chiếm (vùng an toàn đáy đã được tính sẵn).
         if padBar { bottom = FloatingTabBar.height + 12 + max(0, PadLayout.barBottom - view.safeAreaInsets.bottom) }
         let apply = {
@@ -575,7 +500,6 @@ final class RootViewController: UIViewController {
             DispatchQueue.main.async {
                 guard mine == self.ambientToken, let image = image else { return }
                 self.ambient.setImage(image)
-                self.ambientProxy.image = UIImage(cgImage: image)
                 UIView.animate(withDuration: Theme.accentFade) { self.ambient.alpha = 1 }
             }
         }
@@ -619,6 +543,7 @@ final class RootViewController: UIViewController {
         let hasSong = PlayerEngine.shared.currentSong != nil
         if hasSong { mini.update(); scheduleWarmNowPlaying() } else { warmNowPlaying = nil }
         if hasSong == miniVisible { return }
+        if !hasSong && compact { setCompact(false) }   // không còn mini player để vuốt mở lại
         miniVisible = hasSong
         if hasSong {
             mini.isHidden = false
@@ -670,22 +595,6 @@ final class RootViewController: UIViewController {
         showAlert(title: L("Tải xuống thất bại"), message: message)
     }
 
-    @objc private func handleUpdateState() {
-        let updater = Updater.shared
-        tabBar.setBadge(visible: updater.available != nil)
-        guard let info = updater.available, !updater.isChecking, !updater.lastCheckWasManual,
-              AppSettings.lastNotifiedBuild != info.build, presentedViewController == nil else { return }
-        AppSettings.lastNotifiedBuild = info.build
-        let alert = UIAlertController(title: L("Có bản cập nhật mới"),
-                                      message: Lf("Mochy Remake %@ (build %@) đã sẵn sàng.", info.version, info.build),
-                                      preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: L("Xem"), style: .default) { [weak self] _ in
-            self?.select(RootViewController.settingsIndex, animated: true)   // Cài đặt
-        })
-        alert.addAction(UIAlertAction(title: L("Để sau"), style: .cancel, handler: nil))
-        present(alert, animated: true, completion: nil)
-    }
-
     private func showAlert(title: String, message: String) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L("Đóng"), style: .cancel, handler: nil))
@@ -699,8 +608,6 @@ final class RootViewController: UIViewController {
 
 extension RootViewController: UINavigationControllerDelegate {
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
-        setCompact(false)
-        attachScrollObserver()
         tabBar.adaptToBackdrop()
     }
 }

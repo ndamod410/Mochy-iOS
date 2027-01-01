@@ -194,8 +194,6 @@ final class GlassView: UIView {
         layer.addSublayer(rim)
         layer.addSublayer(edge)
         GlassRim.apply(rim: rim, edge: edge, light: false)
-        NotificationCenter.default.addObserver(self, selector: #selector(refreshLiquid), name: .liquidGlassChanged, object: nil)
-        refreshLiquid()
         iconView.contentMode = .center
         iconView.tintColor = .white
         iconView.isUserInteractionEnabled = false
@@ -215,7 +213,6 @@ final class GlassView: UIView {
 
     deinit { NotificationCenter.default.removeObserver(self) }
 
-    private var liquid: LiquidGlassView?
 
     /// Độ đậm của kính (1 = mặc định). Poster dùng ~0,5 cho nhẹ hơn: giảm khúc xạ thấu kính, độ mờ, lớp phủ và viền.
     var softness: CGFloat = 1 {
@@ -224,29 +221,7 @@ final class GlassView: UIView {
             tintLayer.alpha = softness
             rim.opacity = Float(softness)
             edge.opacity = Float(softness)
-            liquid?.strength = Float(1.5 * softness)
         }
-    }
-
-    /// Bật Liquid Glass (Metal) thay cho blur + viền khi được phép.
-    @objc private func refreshLiquid() {
-        let on = LiquidGlass.isEnabled
-        if on {
-            if liquid == nil {
-                let l = LiquidGlassView(frame: bounds)
-                l.strength = Float(1.5 * softness)
-                l.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                insertSubview(l, aboveSubview: tintLayer)
-                liquid = l
-            }
-            liquid?.hostView = self
-            liquid?.light = false
-        }
-        liquid?.isHidden = !on
-        blur.isHidden = on
-        tintLayer.isHidden = on
-        rim.isHidden = on
-        edge.isHidden = on
     }
 
     private var startPoint = CGPoint.zero
@@ -475,6 +450,7 @@ final class InfoRow: UIView {
         artistLabel.textColor = dark ? UIColor(white: 0.06, alpha: 0.6) : UIColor(white: 1, alpha: 0.6)
     }
     let checkButton = UIButton(type: .custom)
+    let downloadButton = UIButton(type: .custom)
     let translateButton = UIButton(type: .custom)
     private let textColumn = UIView()
     private var artistLeading: NSLayoutConstraint?
@@ -560,10 +536,29 @@ final class InfoRow: UIView {
             ]
             translateButton.setImage(InfoRow.translateImage(on: TranslateSettings.enabled), for: .normal)
         }
+        if !withThumb {
+            downloadButton.translatesAutoresizingMaskIntoConstraints = false
+            downloadButton.tintColor = .white
+            downloadButton.backgroundColor = UIColor(white: 1, alpha: 0.22)
+            downloadButton.layer.cornerRadius = 18
+            addSubview(downloadButton)
+            constraints += [
+                downloadButton.centerXAnchor.constraint(equalTo: checkButton.centerXAnchor),
+                downloadButton.bottomAnchor.constraint(equalTo: checkButton.topAnchor, constant: -8),
+                downloadButton.widthAnchor.constraint(equalToConstant: 36),
+                downloadButton.heightAnchor.constraint(equalToConstant: 36)
+            ]
+        }
         NSLayoutConstraint.activate(constraints)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) chưa được hỗ trợ") }
+
+    /// Nút tải nằm nhô lên trên hàng nên phải nhận chạm ngoài khung.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if super.point(inside: point, with: event) { return true }
+        return downloadButton.superview === self && !downloadButton.isHidden && downloadButton.frame.contains(point)
+    }
 
     /// Nút dịch: vòng tròn mờ chứa "文A"; đang bật thì đặc, chữ tối.
     static func translateImage(on: Bool, side: CGFloat = 38) -> UIImage {
@@ -625,78 +620,6 @@ final class InfoRow: UIView {
     }
 }
 
-/// Video MV phát không tiếng, bám theo vị trí của nhạc; chưa sẵn sàng hoặc lỗi thì để lộ ảnh bìa phía sau.
-final class VideoBackdrop {
-    let layer = AVPlayerLayer()
-    private var player: AVPlayer?
-    private var readyObservation: NSKeyValueObservation?
-    private var statusObservation: NSKeyValueObservation?
-    private(set) var key: String?
-    var onReadyChanged: ((Bool) -> Void)?
-    private(set) var looping = false
-    private var endObserver: NSObjectProtocol?
-
-    init() {
-        layer.videoGravity = .resizeAspectFill
-    }
-
-    /// loop = true: clip ngắn lặp mãi (Canvas), không bám theo vị trí nhạc.
-    func load(url: URL, userAgent: String, key: String, position: Double, loop: Bool = false) {
-        stop()
-        self.key = key
-        looping = loop
-        let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": userAgent]])
-        let item = AVPlayerItem(asset: asset)
-        let p = AVPlayer(playerItem: item)
-        p.isMuted = true
-        p.allowsExternalPlayback = false
-        p.actionAtItemEnd = .pause
-        player = p
-        layer.player = p
-        readyObservation = layer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] l, _ in
-            DispatchQueue.main.async { self?.onReadyChanged?(l.isReadyForDisplay) }
-        }
-        statusObservation = item.observe(\.status, options: [.new]) { [weak self] it, _ in
-            if it.status == .failed { DispatchQueue.main.async { self?.onReadyChanged?(false) } }
-        }
-        if loop {
-            p.actionAtItemEnd = .none
-            endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak p] _ in
-                p?.seek(to: .zero)
-                p?.play()
-            }
-            p.play()
-        } else {
-            p.seek(to: CMTime(seconds: max(0, position), preferredTimescale: 600))
-        }
-    }
-
-    func stop() {
-        if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
-        looping = false
-        readyObservation = nil
-        statusObservation = nil
-        player?.pause()
-        layer.player = nil
-        player = nil
-        key = nil
-        onReadyChanged?(false)
-    }
-
-    func pause() { player?.pause() }
-
-    /// Gọi theo thời gian của nhạc; kéo video về đúng nhịp nếu lệch quá 0,8 giây.
-    func sync(position: Double, playing: Bool) {
-        guard let p = player else { return }
-        guard playing else { p.pause(); return }
-        if looping { if p.rate == 0 { p.play() }; return }
-        let drift = p.currentTime().seconds - position
-        if !drift.isFinite || abs(drift) > 0.8 {
-            p.seek(to: CMTime(seconds: max(0, position), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-        }
-        if p.rate == 0 { p.play() }
-    }
-}
 
 /// Nút điều khiển kiểu bộ phát của iOS: chạm thì icon thu nhẹ rồi nảy lại (không có vòng sáng),
 /// đổi icon phát/tạm dừng có chuyển cảnh co-phóng, tua có icon trượt theo hướng.

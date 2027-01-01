@@ -8,6 +8,7 @@ final class PosterOverlayView: UIView {
     let prevButton = UIButton(type: .custom)
     let playButton = UIButton(type: .custom)
     let nextButton = UIButton(type: .custom)
+    let downloadButton = UIButton(type: .custom)
     var onLyricsTap: (() -> Void)?
     /// Đơn vị dài của poster (`PosterGeometry.unit`): lời bắt đầu ngay dưới cung tròn (1,24 đơn vị) như bản Android.
     var unit: CGFloat = 0 { didSet { if abs(oldValue - unit) > 0.5 { setNeedsLayout() } } }
@@ -31,15 +32,15 @@ final class PosterOverlayView: UIView {
         titleLabel.textColor = .white
         addSubview(artistLabel)
         addSubview(titleLabel)
-        for b in [heartButton, prevButton, playButton, nextButton] {
+        for b in [downloadButton, heartButton, prevButton, playButton, nextButton] {
             b.tintColor = .white
             b.adjustsImageWhenHighlighted = false
             addSubview(b)
         }
         // Mỗi nút nằm trong một viên thuốc 59×42 nền trắng mờ có viền mảnh (TurntablePills của Android).
-        for b in [heartButton, prevButton, playButton, nextButton] {
+        for b in [downloadButton, heartButton, prevButton, playButton, nextButton] {
             b.backgroundColor = UIColor(white: 1, alpha: 0.10)
-            b.layer.cornerRadius = 21
+            b.layer.cornerRadius = 19
             b.addGlassBorder(.pill, light: false)   // viền liquid glass thay cho viền phẳng 1pt cũ (trình phát luôn tối)
         }
         prevButton.setImage(Icons.previous(24).withRenderingMode(.alwaysTemplate), for: .normal)
@@ -50,7 +51,7 @@ final class PosterOverlayView: UIView {
         nextButton.accessibilityLabel = L("Bài tiếp theo")
         playButton.accessibilityLabel = L("Phát/Tạm dừng")
         heartButton.accessibilityLabel = L("Yêu thích")
-        for b in [heartButton, prevButton, playButton, nextButton] { Press3D.attach(to: b, maxTilt: 0, pressedScale: 0.86) }
+        for b in [downloadButton, heartButton, prevButton, playButton, nextButton] { Press3D.attach(to: b, maxTilt: 0, pressedScale: 0.86) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) chưa được hỗ trợ") }
@@ -61,17 +62,18 @@ final class PosterOverlayView: UIView {
         return v === self ? nil : v
     }
 
-    private static let pillSize = CGSize(width: 59, height: 42)
+    private static let pillSize = CGSize(width: 52, height: 38)
 
-    /// Cột viên thuốc (tim, lùi, phát, tiến): rộng 59, cao 42, cách nhau 11; tâm ở `x`, viên cuối ở `lastY`. Trả về mép trên của cột.
+    /// Cột viên thuốc từ trên xuống: tải, tim, tiến, phát, lùi; viên cuối ở `lastY`. Trả về mép trên của cột.
     @discardableResult
     private func layoutPills(x: CGFloat, lastY: CGFloat) -> CGFloat {
-        let size = PosterOverlayView.pillSize, gap: CGFloat = 11
-        for (i, b) in [heartButton, prevButton, playButton, nextButton].enumerated() {
+        let size = PosterOverlayView.pillSize, gap: CGFloat = 9
+        let column = [downloadButton, heartButton, nextButton, playButton, prevButton]
+        for (i, b) in column.enumerated() {
             b.bounds = CGRect(origin: .zero, size: size)
-            b.center = CGPoint(x: x, y: lastY - CGFloat(3 - i) * (size.height + gap))
+            b.center = CGPoint(x: x, y: lastY - CGFloat(column.count - 1 - i) * (size.height + gap))
         }
-        return lastY - 3 * (size.height + gap) - size.height / 2
+        return lastY - CGFloat(column.count - 1) * (size.height + gap) - size.height / 2
     }
 
     /// iPad dọc theo bản demo đã chốt: lời rộng gần hết màn ngay dưới cung tròn (dòng trước, dòng đang hát, hai dòng sau),
@@ -153,6 +155,14 @@ final class PosterOverlayView: UIView {
     func holdHeart(_ on: Bool) {
         heartHeld = on
         if !on { applyHeart() }
+    }
+
+    /// nil: bài chỉ nghe trực tuyến, ẩn nút.
+    func setDownload(_ state: DownloadBadge.State?) {
+        downloadButton.isHidden = state == nil
+        guard let state = state else { return }
+        downloadButton.setImage(DownloadBadge.image(state, side: 19), for: .normal)
+        downloadButton.accessibilityLabel = state == .done ? L("Xoá bản tải xuống") : (state == .active ? L("Huỷ tải xuống") : L("Tải xuống"))
     }
 
     func setPlaying(_ playing: Bool) {

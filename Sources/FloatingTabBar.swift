@@ -12,7 +12,9 @@ import UIKit
 /// "thấu kính" chọn tab trượt bằng lò xo và co giãn như giọt nước, chạm thì nảy, kéo ngón tay để lướt qua các tab.
 /// Khi cuộn xuống thanh thu gọn thành viên tròn chỉ còn icon tab đang chọn.
 final class FloatingTabBar: UIView {
-    static var height: CGFloat { return UIStyle.android ? 64 : 58 }
+    static var height: CGFloat { return UIStyle.android ? 58 : 52 }
+    /// Khoảng cách giữa viên chọn tròn và viền thanh (bản gốc 4pt, Mochy Custom gấp 1,5 lần).
+    static let lensInset: CGFloat = 6
 
     var onSelect: ((Int) -> Void)?
     var onTapWhileCollapsed: (() -> Void)?
@@ -135,20 +137,12 @@ final class FloatingTabBar: UIView {
 
     deinit { NotificationCenter.default.removeObserver(self) }
 
-    private var liquid: LiquidGlassView?
-    private var liquidLens: LiquidGlassView?
-    private var liquidObserved = false
-
-    /// Thấu kính Liquid Glass nhấc lên khi giữ/kéo: khúc xạ và phóng đại icon của thanh.
-    /// Liquid Glass đang bật thì thấu kính Metal phình/khúc xạ; tắt thì viên chọn chỉ trượt và đậm lên một chút (không phóng to/thu nhỏ).
-    private var liquidActive: Bool { return liquidLens != nil && liquidLens?.isHidden == false }
     private var lensPressedFill: UIColor = UIColor(white: 0.0, alpha: 0.62)
     private var releaseWork: DispatchWorkItem?
 
     /// Thả viên chọn: bản Liquid Glass thả ngay; bản thường giữ đậm thêm một nhịp cho tới khi viên chọn trượt tới nơi.
     private func releaseLens() {
         releaseWork?.cancel()
-        if liquidActive { setLensLifted(false); return }
         let work = DispatchWorkItem { [weak self] in self?.setLensLifted(false) }
         releaseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
@@ -156,18 +150,9 @@ final class FloatingTabBar: UIView {
 
     private func setLensLifted(_ on: Bool) {
         releaseWork?.cancel()
-        guard let l = liquidLens, !l.isHidden else {
-            lensLifted = on
-            UIView.animate(withDuration: on ? 0.14 : 0.3, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: {
-                self.lens.backgroundColor = on ? self.lensPressedFill : self.lensFill
-            }, completion: nil)
-            return
-        }
         lensLifted = on
-        UIView.animate(withDuration: on ? 0.14 : 0.22, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: {
-            l.alpha = on ? 1 : 0
-            // Thấu kính Metal thay chỗ viên chọn: ẩn phần nền tối của viên UIKit để không lộ "bóng đen" lệch nhịp khi vuốt nhanh.
-            self.lens.backgroundColor = on ? .clear : self.lensFill
+        UIView.animate(withDuration: on ? 0.14 : 0.3, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: {
+            self.lens.backgroundColor = on ? self.lensPressedFill : self.lensFill
         }, completion: nil)
     }
 
@@ -179,48 +164,9 @@ final class FloatingTabBar: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard window != nil else { stopPhysics(); return }
-        if !liquidObserved {
-            liquidObserved = true
-            NotificationCenter.default.addObserver(self, selector: #selector(refreshLiquid), name: .liquidGlassChanged, object: nil)
-        }
-        refreshLiquid()
-    }
-
-    /// Thân thanh tab giữ nguyên kính gốc (blur + viền kính mảnh), bỏ các dải sáng chéo; chỉ thấu kính khi giữ dùng Liquid Glass.
-    @objc private func refreshLiquid() {
-        let on = LiquidGlass.isEnabled
-        if on && liquidLens == nil {
-            let ll = LiquidGlassView(frame: lens.bounds)
-            ll.isLens = true
-            ll.hostView = self
-            ll.contentSource = self
-            ll.excludeFromContent = lens
-            ll.followView = lens
-            ll.lensItemCount = buttons.count
-            ll.alpha = 0
-            addSubview(ll)             // ngoài lớp kính nên không bị cắt khi phồng ra khỏi thanh
-            liquidLens = ll
-        }
-        liquidLens?.light = lightBackdrop == true
-        liquidLens?.isHidden = !on
-        // Thân thanh tab: Liquid Glass Metal nằm dưới lớp chứa nút; blur gốc, viền và lớp phủ tắt đi để không chồng lên.
-        if on && liquid == nil {
-            let l = LiquidGlassView(frame: bounds)
-            l.hostView = self
-            insertSubview(l, belowSubview: glass)
-            liquid = l
-        }
-        liquid?.light = lightBackdrop == true
-        liquid?.tintColor2 = glassTint(light: lightBackdrop ?? !Theme.isDark)   // chưa có bài hát: nhuộm theo màu nhấn mặc định
-        liquid?.isHidden = !on
-        glass.backgroundColor = .clear
-        for b in [preBlur, preBlur2] { b.isHidden = on || !GlassConfig.extraBlur }
-        tint.isHidden = on
-        rim.isHidden = on
-        edge.isHidden = on
         sheen.isHidden = true
         glowBottom.isHidden = true
-        appliedBlurLight = nil   // buộc áp lại kiểu blur theo chế độ hiện tại
+        appliedBlurLight = nil
         setBlurStyle(light: lightBackdrop == true)
         setNeedsLayout()
     }
@@ -228,7 +174,7 @@ final class FloatingTabBar: UIView {
     private var appliedBlurLight: Bool?
 
     /// Độ đặc của thân thanh tab (blur, nhuộm, kính Metal; không đụng tới nút và viên chọn trong contentView). 1 = như ban đầu, không làm mờ bớt.
-    static let bodyOpacity: CGFloat = 1
+    static let bodyOpacity: CGFloat = 0.7
 
     private func applyBodyOpacity() {
         let a = FloatingTabBar.bodyOpacity
@@ -238,7 +184,6 @@ final class FloatingTabBar: UIView {
         }
         for b in [preBlur, preBlur2] { b.alpha = a }
         tint.alpha = a
-        liquid?.alpha = a
     }
 
     /// Thu gọn mà không có tab nào được chọn (đang ở Tìm kiếm): hiện biểu tượng của tab trước đó cho khỏi trống.
@@ -248,7 +193,7 @@ final class FloatingTabBar: UIView {
     private func setBlurStyle(light: Bool) {
         guard appliedBlurLight != light else { return }
         appliedBlurLight = light
-        let e: UIBlurEffect? = LiquidGlass.isEnabled ? nil : UIBlurEffect(style: light ? .extraLight : .dark)
+        let e: UIBlurEffect? = UIBlurEffect(style: light ? .extraLight : .dark)
         UIView.performWithoutAnimation {
             self.glass.effect = e
             self.preBlur.effect = e
@@ -260,7 +205,6 @@ final class FloatingTabBar: UIView {
     @objc private func accentChanged() {
         UIView.animate(withDuration: Theme.accentFade) {
             self.tint.backgroundColor = self.glassTint(light: self.lightBackdrop ?? !Theme.isDark)
-            self.liquid?.tintColor2 = self.glassTint(light: self.lightBackdrop ?? !Theme.isDark)
             self.updateTints()
         }
     }
@@ -273,10 +217,7 @@ final class FloatingTabBar: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if let l = liquidLens { bringSubviewToFront(l); l.lensItemCount = buttons.count }
         glass.frame = bounds
-        liquid?.frame = bounds
-        liquid?.cornerRadius = bounds.height / 2
         glass.layer.cornerRadius = bounds.height / 2
         glass.layer.masksToBounds = true
         applyBodyOpacity()
@@ -309,13 +250,9 @@ final class FloatingTabBar: UIView {
     static let lensHeldScale: CGFloat = 1.25
 
     private func lensSize() -> CGSize {
-        if collapsed { return CGSize(width: bounds.height - 10, height: bounds.height - 10) }
-        // Thanh có chữ cạnh biểu tượng (iPad): viên chọn phủ gần hết ô tab như bản demo.
-        if inlineLabels { return CGSize(width: max(1, itemFrame(0).width - 8), height: max(1, bounds.height - 12)) }
-        // Cao = thanh trừ lề 4pt mỗi phía (đồng tâm với thanh như iOS thật), rộng = 1,5 lần cao nhưng không rộng hơn ô tab (còn chừa lề hai bên).
-        let h = max(bounds.height - 8, 1)
-        let w = min(h * FloatingTabBar.lensAspect, itemFrame(0).width - 4)
-        return CGSize(width: max(w, h), height: h)
+        if inlineLabels && !collapsed { return CGSize(width: max(1, itemFrame(0).width - 8), height: max(1, bounds.height - 12)) }
+        let d = max(1, min(bounds.height - FloatingTabBar.lensInset * 2, collapsed ? bounds.width : itemFrame(0).width - 4))
+        return CGSize(width: d, height: d)
     }
 
     /// Viên rộng (có chữ cạnh biểu tượng) phóng ít hơn khi giữ để không tràn ra ngoài thanh quá nhiều.
@@ -416,7 +353,7 @@ final class FloatingTabBar: UIView {
                 self.lensFill = light ? UIColor(white: 0, alpha: 0.10) : UIColor(white: 1, alpha: 0.10)
                 self.lensPressedFill = light ? UIColor(white: 0, alpha: 0.17) : UIColor(white: 1, alpha: 0.17)
             }
-            self.lens.backgroundColor = self.lensLifted ? (self.liquidActive ? .clear : self.lensPressedFill) : self.lensFill
+            self.lens.backgroundColor = self.lensLifted ? self.lensPressedFill : self.lensFill
             let top: CGFloat = light ? 0.55 : 0.13, bottom: CGFloat = light ? 0.45 : 0.12
             self.sheen.colors = [UIColor(white: 1, alpha: top).cgColor, UIColor(white: 1, alpha: top * 0.35).cgColor, UIColor(white: 1, alpha: 0).cgColor]
             self.glowBottom.colors = [UIColor(white: 1, alpha: 0).cgColor, UIColor(white: 1, alpha: bottom * 0.35).cgColor, UIColor(white: 1, alpha: bottom).cgColor]
@@ -424,9 +361,6 @@ final class FloatingTabBar: UIView {
         }
         if animated { UIView.animate(withDuration: 0.35, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: changes, completion: nil) } else { changes() }
         layer.shadowOpacity = light ? 0.16 : 0.38
-        liquid?.light = light
-        liquid?.tintColor2 = glassTint(light: light)
-        liquidLens?.light = light
     }
 
     /// Kính thanh tab nhuộm nhẹ màu nhấn (cùng bảng màu với nền gradient) để màu nền lộ ra qua kính.
@@ -482,10 +416,6 @@ final class FloatingTabBar: UIView {
     /// Hạ thấu kính ngay (không còn giữ/kéo): tắt lớp Metal, đưa viên chọn về cỡ gốc.
     private func resetLensForCollapse() {
         dragging = false
-        if let l = liquidLens {
-            l.layer.removeAllAnimations()
-            UIView.performWithoutAnimation { l.alpha = 0 }
-        }
         releaseWork?.cancel()
         lensLifted = false
         stopPhysics()
@@ -557,7 +487,7 @@ final class FloatingTabBar: UIView {
     private func lensPhysics(toX x: CGFloat? = nil, scale: CGFloat? = nil) {
         if physLink == nil { px = lens.center.x; pv = 0; pvs = 0; tx = px }
         if let x = x { tx = x }
-        if let sc = scale { ts = liquidActive ? sc : 1 }   // không bật Liquid Glass: viên chọn không phóng to/thu nhỏ
+        if scale != nil { ts = 1 }   // viên chọn tròn giữ nguyên kích thước
         if physLink == nil {
             let l = CADisplayLink(target: self, selector: #selector(physTick(_:)))
             l.add(to: .main, forMode: .common)
@@ -586,15 +516,7 @@ final class FloatingTabBar: UIView {
             ps += pvs * h
         }
         // Đầu thanh chặn lại: lố quá thì biến thành bóp méo chứ không đẩy thấu kính ra khỏi thanh.
-        var minX = itemFrame(0).midX - 10, maxX = itemFrame(buttons.count - 1).midX + 10
-        if liquidActive {
-            // Viên thuốc dẹt đang phóng to: không cho thò quá đầu thanh hơn ~6pt (dồn vào trong), thả ra thì tự về giữa ô.
-            let rest = lensSize(), full = lensPressedSize()
-            let halfW = (rest.width + (full.width - rest.width) * min(max(lensGrow, 0), 1.2)) / 2
-            minX = max(minX, halfW - 6)
-            maxX = min(maxX, bounds.width - halfW + 6)
-            if minX > maxX { minX = bounds.midX; maxX = bounds.midX }
-        }
+        let minX = itemFrame(0).midX - 10, maxX = itemFrame(buttons.count - 1).midX + 10
         if px < minX { px = minX; if pv < 0 { pv = 0 } }
         if px > maxX { px = maxX; if pv > 0 { pv = 0 } }
         let settled = abs(tx - px) < 0.12 && abs(pv) < 3 && abs(ts - ps) < 0.002 && abs(pvs) < 0.05
@@ -604,16 +526,7 @@ final class FloatingTabBar: UIView {
     }
 
     private func applyLensShape() {
-        guard liquidActive else {
-            lens.transform = .identity
-            lens.center = CGPoint(x: px, y: bounds.midY)
-            return
-        }
-        // Giữ/kéo: CHỈ phóng to đồng dạng (cùng một hệ số cho ngang và dọc, không dãn theo tốc độ, không đổi hình).
-        // Hệ số 1 → lensHeldScale theo lò xo `ps` nên vẫn có độ nảy khi chạm/thả, nhưng hình viên thuốc luôn giữ tỉ lệ 1,5:1.
-        let g = min(max(lensGrow, -0.15), 1.3)
-        let k = 1 + (heldScale - 1) * g
-        lens.transform = CGAffineTransform(scaleX: k, y: k)
+        lens.transform = .identity
         lens.center = CGPoint(x: px, y: bounds.midY)
     }
 

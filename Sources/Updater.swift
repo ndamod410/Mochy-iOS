@@ -97,7 +97,7 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
 
     static var updatesDirectory: URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        return caches.appendingPathComponent("MochyUpdates", isDirectory: true)
+        return caches.appendingPathComponent("MochyCustomUpdates", isDirectory: true)
     }
 
     /// Tệp phù hợp với cách cài hiện tại: .deb cho jailbreak, .ipa cho sideload.
@@ -178,85 +178,13 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
         }
     }
 
-    /// Kênh dev: mật khẩu → kiểm tra cục bộ → tải gói mã hóa → giải mã + HMAC → kiểm chữ ký ECDSA → đánh giá như bình thường.
+    /// Mochy Custom: bản thử nghiệm tải trực tiếp từ trang Releases, không còn mật khẩu hay gói mã hoá.
     private func checkDev(_ completion: ((UpdateResult) -> Void)?) {
         guard BuildGuard.isGenuine else {
             finish(.failed(L("Bản dựng không chính thức không thể kiểm tra kênh Nhà phát triển")), completion)
             return
         }
-        let wait = DevGate.lockRemaining
-        if wait > 0 {
-            finish(.failed(Lf("Nhập sai nhiều lần, đã khóa tạm thời. Thử lại sau %@ giây", Int(wait.rounded(.up)))), completion)
-            return
-        }
-        // Nhập mật khẩu đúng một lần: lưu vào Keychain, các lần sau dùng lại; chỉ hỏi lại khi mật khẩu đã lưu không còn đúng.
-        func attempt(_ password: String, saved: Bool) {
-            func retryWithPrompt() {
-                DevGate.forgetSaved()
-                DevGate.prompt { [weak self] typed in
-                    guard let self = self else { return }
-                    guard let typed = typed else {
-                        self.finish(.failed(L("Cần mật khẩu để kiểm tra bản Nhà phát triển")), completion)
-                        return
-                    }
-                    attempt(typed, saved: false)
-                }
-            }
-            DispatchQueue.global(qos: .userInitiated).async {
-                let ok = DevGate.verifyLocally(password)
-                DispatchQueue.main.async {
-                    guard ok else {
-                        if saved { retryWithPrompt(); return }
-                        DevGate.registerFailure()
-                        self.finish(.failed(L("Sai mật khẩu")), completion)
-                        return
-                    }
-                    guard let url = URL(string: UpdateConfig.devManifest) else {
-                        self.finish(.failed(L("Địa chỉ cập nhật không hợp lệ")), completion)
-                        return
-                    }
-                    self.fetch(url) { result in
-                        switch result {
-                        case .failure(let error):
-                            self.finish(.failed(error.notFound ? L("Chưa có bản thử nghiệm nào trên GitHub") : error.message), completion)
-                        case .success(let container):
-                            DispatchQueue.global(qos: .userInitiated).async {
-                                let opened = DevGate.open(container: container, password: password)
-                                DispatchQueue.main.async {
-                                    guard let opened = opened else {
-                                        // Mật khẩu đã qua kiểm tra băm trên máy, nên lỗi giải mã là do gói (tải hỏng/bị sửa), không phải mật khẩu: giữ mật khẩu đã lưu.
-                                        self.finish(.failed(L("Không giải mã được gói cập nhật (sai mật khẩu hoặc gói bị sửa)")), completion)
-                                        return
-                                    }
-                                    // Gói có chữ ký ECDSA thì bắt buộc đúng; gói không chữ ký (chưa đặt khóa ký) vẫn được mật khẩu + HMAC bảo vệ.
-                                    let hasSig = !opened.signature.isEmpty
-                                    if hasSig && !UpdateVerifier.verifySignature(data: opened.manifest, signature: opened.signature) {
-                                        self.finish(.failed(L("Chữ ký của bản cập nhật KHÔNG hợp lệ. Đã bỏ qua vì lý do an toàn.")), completion)
-                                        return
-                                    }
-                                    DevGate.registerSuccess()
-                                    if !saved { DevGate.save(password) }
-                                    self.finish(self.evaluate(opened.manifest, signed: hasSig), completion)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if let saved = DevGate.savedPassword {
-            attempt(saved, saved: true)
-            return
-        }
-        DevGate.prompt { [weak self] password in
-            guard let self = self else { return }
-            guard let password = password else {
-                self.finish(.failed(L("Cần mật khẩu để kiểm tra bản Nhà phát triển")), completion)
-                return
-            }
-            attempt(password, saved: false)
-        }
+        finish(.failed(L("Tải bản thử nghiệm từ trang Releases trên GitHub")), completion)
     }
 
     private func fetch(_ url: URL, completion: @escaping (Result<Data, UpdateError>) -> Void) {

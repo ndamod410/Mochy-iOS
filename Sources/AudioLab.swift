@@ -253,22 +253,33 @@ final class AudioLabViewController: UITableViewController {
             cell.accessoryView = sw
         case .slider(let title, let range, let get, _, let format):
             cell.textLabel?.text = nil
-            let name = UILabel(frame: CGRect(x: 16, y: 6, width: 200, height: 20))
+            let name = UILabel()
             name.text = title; name.font = Theme.regular(14); name.textColor = Theme.primaryText
-            let value = UILabel(frame: CGRect(x: tableView.bounds.width - 136, y: 6, width: 120, height: 20))
+            let value = UILabel()
             value.textAlignment = .right; value.font = Theme.regular(13); value.textColor = Theme.secondaryText
-            value.autoresizingMask = [.flexibleLeftMargin]
             value.text = format(get())
             value.tag = 7
-            let slider = UISlider(frame: CGRect(x: 16, y: 30, width: tableView.bounds.width - 32, height: 28))
-            slider.autoresizingMask = [.flexibleWidth]
+            value.setContentCompressionResistancePriority(.required, for: .horizontal)
+            value.setContentHuggingPriority(.required, for: .horizontal)
+            let slider = UISlider()
             slider.minimumValue = range.lowerBound; slider.maximumValue = range.upperBound
             slider.value = get()
             slider.minimumTrackTintColor = Theme.accent
             slider.tag = indexPath.section * 1000 + indexPath.row
             slider.addTarget(self, action: #selector(slid(_:)), for: .valueChanged)
             slider.addTarget(self, action: #selector(slideEnded(_:)), for: [.touchUpInside, .touchUpOutside])
-            cell.contentView.addSubview(name); cell.contentView.addSubview(value); cell.contentView.addSubview(slider)
+            let box = cell.contentView
+            for v in [name, value, slider] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; box.addSubview(v) }
+            NSLayoutConstraint.activate([
+                name.topAnchor.constraint(equalTo: box.topAnchor, constant: 6),
+                name.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 16),
+                name.trailingAnchor.constraint(lessThanOrEqualTo: value.leadingAnchor, constant: -8),
+                value.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
+                value.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -16),
+                slider.topAnchor.constraint(equalTo: box.topAnchor, constant: 30),
+                slider.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 16),
+                slider.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -16)
+            ])
         case .action(let title, let detail, _):
             cell.textLabel?.text = title
             cell.textLabel?.numberOfLines = 0

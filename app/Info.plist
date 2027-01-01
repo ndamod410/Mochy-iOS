@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>MochyiOS</string>
+	<string>MochyCustom</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.puc.mochyios</string>
+	<string>com.puc.mochy.nda.mod</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Mochy Remake</string>
+	<string>Mochy Custom</string>
 	<key>CFBundleDisplayName</key>
-	<string>Mochy Remake</string>
+	<string>Mochy Custom</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -41,6 +41,8 @@
 	<true/>
 	<key>MochyBuildCommit</key>
 	<string>local</string>
+	<key>MochyModVersion</key>
+	<string>V1</string>
 	<key>MochyChannel</key>
 	<string>dev</string>
 	<key>UIAppFonts</key>

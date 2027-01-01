@@ -477,7 +477,7 @@ final class WordView: UIView {
         addSubview(glow)
         for label in [dim, bright] {
             // Cùng kiểu đoạn văn với dòng gốc (chiều cao dòng 1,25 ở Android): chữ không nhảy lên/xuống khi dòng chuyển sang tô từng từ.
-            let tint = label === dim ? UIColor.white.withAlphaComponent(androidLyrics ? 0.45 : 0.4) : UIColor.white
+            let tint = label === dim ? LyricInk.color.withAlphaComponent(androidLyrics ? 0.45 : 0.4) : LyricInk.color
             if androidLyrics {
                 label.attributedText = NSAttributedString(string: text, attributes: LyricCell.attributes(font: font, color: tint))
             } else {
@@ -510,7 +510,7 @@ final class WordView: UIView {
 
     /// Vầng sáng Gaussian đầy đủ, dựng ở luồng nền; có sẵn trong bộ nhớ đệm thì dùng ngay.
     private static func upgradeGlow(text: String, font: UIFont, width: CGFloat, height: CGFloat, apply: @escaping (UIImage?) -> Void) {
-        let key = "hq2|\(text)|\(font.pointSize)|\(Int(width))|\(Int(height))" as NSString
+        let key = "hq2|\(LyricInk.color.hash)|\(text)|\(font.pointSize)|\(Int(width))|\(Int(height))" as NSString
         if let hit = glowCache.object(forKey: key) { apply(hit); return }
         pendingGlows += 1
         glowQueue.async {
@@ -524,10 +524,10 @@ final class WordView: UIView {
                 // Cùng kiểu đoạn văn (chiều cao dòng) với dòng gốc để vầng sáng nằm đúng chỗ chữ.
                 if androidLyrics {
                     (text as NSString).draw(with: CGRect(x: pad, y: pad, width: width, height: height),
-                                            options: [.usesLineFragmentOrigin], attributes: LyricCell.attributes(font: font, color: .white), context: nil)
+                                            options: [.usesLineFragmentOrigin], attributes: LyricCell.attributes(font: font, color: LyricInk.color), context: nil)
                 } else {
                     (text as NSString).draw(in: CGRect(x: pad, y: pad, width: width, height: height),
-                                            withAttributes: [.font: font, .foregroundColor: UIColor.white])
+                                            withAttributes: [.font: font, .foregroundColor: LyricInk.color])
                 }
             }
             if let input = CIImage(image: flat), let filter = CIFilter(name: "CIGaussianBlur") {
@@ -615,7 +615,7 @@ final class LyricCell: UITableViewCell {
     static func measure(_ text: String, width: CGFloat, font: UIFont) -> CGFloat {
         let rect = (text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
                                                    options: [.usesLineFragmentOrigin, .usesFontLeading],
-                                                   attributes: attributes(font: font, color: .white), context: nil)
+                                                   attributes: attributes(font: font, color: LyricInk.color), context: nil)
         return ceil(rect.height) + 2
     }
 
@@ -690,7 +690,7 @@ final class LyricCell: UITableViewCell {
         self.row = row
         self.text = text
         self.translation = translation
-        subLabel.attributedText = translation.isEmpty ? nil : NSAttributedString(string: translation, attributes: LyricCell.attributes(font: LyricCell.translationFont, color: .white))
+        subLabel.attributedText = translation.isEmpty ? nil : NSAttributedString(string: translation, attributes: LyricCell.attributes(font: LyricCell.translationFont, color: LyricInk.color))
         subLabel.alpha = 0
         textFont = plainFont ?? LyricCell.font
         words = line?.words ?? []
@@ -714,7 +714,7 @@ final class LyricCell: UITableViewCell {
         builtKey = ""
         wordViews.forEach { $0.removeFromSuperview() }
         wordViews = []
-        label.attributedText = NSAttributedString(string: text, attributes: LyricCell.attributes(font: textFont, color: .white))
+        label.attributedText = NSAttributedString(string: text, attributes: LyricCell.attributes(font: textFont, color: LyricInk.color))
         setNeedsLayout()
     }
 
@@ -728,7 +728,7 @@ final class LyricCell: UITableViewCell {
         builtKey = key
         wordViews.forEach { $0.removeFromSuperview() }
         wordViews = []
-        let storage = NSTextStorage(attributedString: NSAttributedString(string: text, attributes: LyricCell.attributes(font: textFont, color: .white)))
+        let storage = NSTextStorage(attributedString: NSAttributedString(string: text, attributes: LyricCell.attributes(font: textFont, color: LyricInk.color)))
         let manager = NSLayoutManager()
         let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
@@ -1285,7 +1285,7 @@ final class LyricsView: UIView, UITableViewDataSource, UITableViewDelegate {
         let key = "\(translation ? "t" : "")\(row)-\(bucket)-\(Int(width))-\(immersive)"
         if let hit = blurCache[key] { return hit }
         let font = translation ? LyricCell.translationFont : LyricCell.font
-        let attrs = LyricCell.attributes(font: font, color: .white)
+        let attrs = LyricCell.attributes(font: font, color: LyricInk.color)
         let height = LyricCell.measure(text, width: width, font: font)
         let pad = LyricCell.blurPad
         let size = CGSize(width: width + pad * 2, height: height + pad * 2)

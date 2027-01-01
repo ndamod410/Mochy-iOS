@@ -17,6 +17,7 @@ final class ImageLoader {
 
     private init() {
         cache.countLimit = 80
+        cache.totalCostLimit = 40 * 1024 * 1024   // theo số byte ảnh đã giải mã, hợp máy 1 GB RAM
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         session = URLSession(configuration: config)
@@ -51,7 +52,7 @@ final class ImageLoader {
                 image = UIImage(data: data).map { ImageLoader.predecoded($0) }
             }
             if let image = image {
-                self?.cache.setObject(image, forKey: url as NSURL)
+                self?.cache.setObject(image, forKey: url as NSURL, cost: image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0)
             }
             DispatchQueue.main.async { completion(image) }
         }.resume()

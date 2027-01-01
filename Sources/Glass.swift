@@ -78,41 +78,12 @@ final class GlassBackdrop: UIView {
         layer.addSublayer(rim)
         layer.addSublayer(edge)
         setLook(light: !Theme.isDark)
-        NotificationCenter.default.addObserver(self, selector: #selector(refreshLiquid), name: .liquidGlassChanged, object: nil)
-        refreshLiquid()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) chưa được hỗ trợ") }
 
     deinit { NotificationCenter.default.removeObserver(self) }
 
-    private var liquid: LiquidGlassView?
-
-    /// Bật Liquid Glass (Metal) thay cho blur + viền khi được phép; không thì giữ kính mờ cũ.
-    @objc private func refreshLiquid() {
-        let on = LiquidGlass.isEnabled
-        if on {
-            if liquid == nil {
-                let l = LiquidGlassView(frame: bounds)
-                l.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                insertSubview(l, aboveSubview: tint)
-                liquid = l
-            }
-            liquid?.hostView = superview
-            liquid?.light = !Theme.isDark
-        }
-        liquid?.isHidden = !on
-        blur.isHidden = on
-        tint.isHidden = on
-        rim.isHidden = on
-        edge.isHidden = on
-        setLook(light: currentLight)
-    }
-
-    override func didMoveToSuperview() {
-        super.didMoveToSuperview()
-        liquid?.hostView = superview
-    }
 
     private var currentLight = !Theme.isDark
 
@@ -121,8 +92,6 @@ final class GlassBackdrop: UIView {
 
     func setLook(light: Bool) {
         currentLight = light
-        liquid?.light = light
-        liquid?.tintColor2 = accent?.withAlphaComponent(0.62)
         blur.effect = UIBlurEffect(style: light ? .extraLight : .dark)
         if let accent = accent {
             tint.backgroundColor = accent.withAlphaComponent(0.62)
@@ -342,9 +311,7 @@ final class GlassCircleButton: UIControl {
         iconView.isUserInteractionEnabled = false
         addSubview(iconView)
         setLook(light: !Theme.isDark)
-        NotificationCenter.default.addObserver(self, selector: #selector(refreshLiquid), name: .liquidGlassChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(accentRefresh), name: .accentChanged, object: nil)
-        refreshLiquid()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) chưa được hỗ trợ") }
@@ -353,27 +320,7 @@ final class GlassCircleButton: UIControl {
 
     @objc private func accentRefresh() { setLook(light: currentLight) }
 
-    private var liquid: LiquidGlassView?
     private(set) var currentLight = !Theme.isDark
-
-    /// Bật Liquid Glass (Metal) thay cho blur + viền khi được phép.
-    @objc private func refreshLiquid() {
-        let on = LiquidGlass.isEnabled
-        if on {
-            if liquid == nil {
-                let l = LiquidGlassView(frame: bounds)
-                l.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                insertSubview(l, belowSubview: blur)
-                liquid = l
-            }
-            liquid?.hostView = self
-        }
-        liquid?.isHidden = !on
-        blur.isHidden = on
-        rim.isHidden = on
-        edge.isHidden = on
-        setLook(light: currentLight)
-    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -381,6 +328,10 @@ final class GlassCircleButton: UIControl {
         blur.layer.cornerRadius = bounds.height / 2
         for b in [preBlur, preBlur2] { b.frame = bounds; b.layer.cornerRadius = bounds.height / 2 }
         for b in [preBlur, preBlur2, blur] { b.stripTint() }
+        for v in blur.subviews where v !== blur.contentView {
+            if !NSStringFromClass(type(of: v)).contains("EffectSubview") { v.alpha = FloatingTabBar.bodyOpacity }
+        }
+        tint.alpha = FloatingTabBar.bodyOpacity
         tint.frame = blur.bounds
         GlassRim.layoutEdge(edge, bounds: bounds, radius: bounds.height / 2)
         rim.frame = bounds
@@ -391,8 +342,6 @@ final class GlassCircleButton: UIControl {
 
     func setLook(light: Bool) {
         currentLight = light
-        liquid?.light = light
-        liquid?.tintColor2 = GlassRim.tint(light: light)
         blur.effect = UIBlurEffect(style: light ? .extraLight : .dark)
         preBlur.effect = UIBlurEffect(style: light ? .extraLight : .dark)
         preBlur2.effect = UIBlurEffect(style: light ? .extraLight : .dark)

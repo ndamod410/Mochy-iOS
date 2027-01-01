@@ -2,9 +2,7 @@ name: Deploy Mochy Cloud
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['server/**', '.github/workflows/deploy-server.yml']
+  # Mochy Custom dùng chung backend gốc: không tự triển khai server khi đẩy mã.
 
 jobs:
   deploy:

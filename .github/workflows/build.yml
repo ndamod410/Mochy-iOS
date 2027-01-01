@@ -59,7 +59,6 @@ jobs:
       - name: Create update.json (and sign it when a key is configured)
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-          DEV_PASSWORD: ${{ secrets.DEV_PASSWORD }}
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < VERSION)"
@@ -75,15 +74,8 @@ jobs:
           else
             echo "::warning::Secret UPDATE_SIGNING_KEY chưa được đặt: bản phát hành không có chữ ký số (app chỉ kiểm SHA-256)."
           fi
-          # Kênh dev: gói cập nhật luôn được mã hóa bằng mật khẩu và KHÔNG bao giờ đăng update.json dạng thường.
-          if [ "$CHANNEL" = "dev" ]; then
-            if [ -n "${DEV_PASSWORD:-}" ]; then
-              python3 tools/encrypt_dev.py
-            else
-              echo "::warning::Thiếu secret DEV_PASSWORD: không đăng gói cập nhật dev (kênh dev sẽ báo chưa có bản)."
-            fi
-            rm -f dist/update.json dist/update.json.sig
-          fi
+          # Mochy Custom: gói dev không mã hoá. Đăng kèm SHA-256 để người tải tự đối chiếu.
+          (cd dist && shasum -a 256 *.deb *.ipa > SHA256SUMS.txt)
           ls -l dist
 
       - name: Publish GitHub release
@@ -97,14 +89,14 @@ jobs:
           else
             gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
             gh release create "$TAG" dist/* --target "$GITHUB_SHA" --latest \
-              --title "Mochy Remake $VERSION" --notes "Released $VERSION"
+              --title "Mochy Custom $VERSION" --notes "Released $VERSION"
           fi
 
       - name: Upload build output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MochyiOS-build
+          name: MochyCustom-build
           path: |
             dist/*
             build.log
@@ -115,8 +107,8 @@ jobs:
         run: |
           [ -f build.log ] || echo "no build.log (the build did not start)" > build.log
           cp build.log /tmp/mochyios-build.log
-          git config user.name "Puc"
-          git config user.email "HGPhutJB@users.noreply.github.com"
+          git config user.name "NDAMOD"
+          git config user.email "ndamod410@users.noreply.github.com"
           git fetch --depth=1 origin ci-logs || true
           if git rev-parse --verify -q origin/ci-logs >/dev/null; then
             git checkout -f -B ci-logs origin/ci-logs

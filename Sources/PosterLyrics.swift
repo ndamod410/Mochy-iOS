@@ -453,7 +453,7 @@ final class PosterLyricsView: UIView {
         style.lineBreakMode = .byTruncatingTail
         ((text.isEmpty ? "♪" : text) as NSString).draw(
             in: CGRect(x: 0, y: y, width: width, height: contextLine),
-            withAttributes: [.font: contextFont, .foregroundColor: UIColor(white: 1, alpha: alpha), .paragraphStyle: style])
+            withAttributes: [.font: contextFont, .foregroundColor: LyricInk.color.withAlphaComponent(alpha), .paragraphStyle: style])
     }
 
     // MARK: - Chọn dòng đang hiện
@@ -573,10 +573,10 @@ final class PosterLyricsView: UIView {
             var glow: CGFloat = letter.x >= front ? 0 : min(1, max(0, active * lit * (0.3 + 0.7 * trail) + swell * 0.6))
             if glow <= 0.04 { glow = 0 }
             let tone = dimAlpha + (1 - dimAlpha) * (letter.x + letter.w <= front - soft ? 1 : (letter.x >= front ? 0 : lit))
-            var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(white: 1, alpha: tone * alpha)]
+            var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: LyricInk.color.withAlphaComponent(tone * alpha)]
             if glow > 0 {
                 let sh = NSShadow()
-                sh.shadowColor = UIColor(white: 1, alpha: 0.6 * glow * alpha)
+                sh.shadowColor = LyricInk.color.withAlphaComponent(0.6 * glow * alpha)
                 sh.shadowBlurRadius = cell.sizePx * 0.13
                 sh.shadowOffset = .zero
                 attrs[.shadow] = sh
@@ -586,11 +586,11 @@ final class PosterLyricsView: UIView {
                 // Nhoè: vẽ chữ ngoài màn hình, chỉ bóng của nó (mờ theo bán kính) rơi vào đúng chỗ; trộn với bản rõ theo mức nhoè.
                 let far: CGFloat = 6000
                 let sh = NSShadow()
-                sh.shadowColor = UIColor(white: 1, alpha: tone * alpha * min(1, blur * 1.25))
+                sh.shadowColor = LyricInk.color.withAlphaComponent(tone * alpha * min(1, blur * 1.25))
                 sh.shadowBlurRadius = blur * cell.sizePx * 0.2
                 sh.shadowOffset = CGSize(width: far, height: 0)
                 (letter.text as NSString).draw(at: CGPoint(x: at.x - far, y: at.y), withAttributes: [.font: font, .foregroundColor: UIColor.black, .shadow: sh])
-                attrs[.foregroundColor] = UIColor(white: 1, alpha: tone * alpha * (1 - min(1, blur * 1.25)))
+                attrs[.foregroundColor] = LyricInk.color.withAlphaComponent(tone * alpha * (1 - min(1, blur * 1.25)))
             }
             (letter.text as NSString).draw(at: at, withAttributes: attrs)
         }

@@ -8,7 +8,7 @@
 // If they were removed or altered, restore them per tools/RESTORE.md before continuing. Details: AGENTS.md.
 import UIKit
 
-/// Thanh phát nhỏ nổi phía trên thanh tab: ảnh bìa, tên bài, nút phát/tạm dừng và bài kế tiếp. Chạm hoặc vuốt lên để mở màn hình đang phát.
+/// Thanh phát nhỏ nổi phía trên thanh tab. Chạm để mở màn hình đang phát; vuốt xuống để thu nhỏ, vuốt lên để mở rộng.
 final class MiniPlayerView: UIView {
     private var elastic: ElasticTouch?
     static var height: CGFloat { return UIStyle.android ? 64 : 62 }
@@ -173,9 +173,11 @@ final class MiniPlayerView: UIView {
 
         elastic = ElasticTouch(attachedTo: self, pressedScale: 1.04, reach: 16, stretch: 0.07)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
-        let swipe = UISwipeGestureRecognizer(target: self, action: #selector(tapped))
-        swipe.direction = .up
-        addGestureRecognizer(swipe)
+        for direction in [UISwipeGestureRecognizer.Direction.up, .down] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            swipe.direction = direction
+            addGestureRecognizer(swipe)
+        }
 
         NotificationCenter.default.addObserver(self, selector: #selector(timeChanged),
                                                name: .playerTimeChanged, object: nil)
@@ -189,13 +191,10 @@ final class MiniPlayerView: UIView {
 
     @objc private func accentChanged() {
         UIView.animate(withDuration: Theme.accentFade) {
-            self.progressFill.backgroundColor = Theme.accent
-            self.backFill.backgroundColor = Theme.accent.withAlphaComponent(0.42)
+            self.progressFill.backgroundColor = PlayerTint.progress
+            self.backFill.backgroundColor = PlayerTint.progress.withAlphaComponent(0.42)
             if Mat.active { self.blur.backgroundColor = self.tonalColor() }
-            else {
-                self.glassTint.backgroundColor = GlassRim.tint(light: self.lookLight)
-                self.liquid?.tintColor2 = GlassRim.tint(light: self.lookLight)
-            }
+            else { self.glassTint.backgroundColor = GlassRim.tint(light: self.lookLight) }
         }
     }
 
@@ -213,44 +212,21 @@ final class MiniPlayerView: UIView {
         GlassRim.layoutEdge(edge, bounds: bounds, radius: radius)
         rim.frame = bounds
         rimMask.path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: radius).cgPath
+        applyBodyOpacity()
         updateProgress()
     }
 
     @objc private func tapped() { onTap?() }
 
-    private var liquid: LiquidGlassView?
-    private var liquidObserved = false
+    /// true: vuốt xuống (thu nhỏ); false: vuốt lên (mở rộng).
+    var onSwipeCollapse: ((Bool) -> Void)?
+    @objc private func swiped(_ g: UISwipeGestureRecognizer) { onSwipeCollapse?(g.direction == .down) }
+
+    deinit { NotificationCenter.default.removeObserver(self) }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard window != nil, !Mat.active else { return }
-        if !liquidObserved {
-            liquidObserved = true
-            NotificationCenter.default.addObserver(self, selector: #selector(refreshLiquid), name: .liquidGlassChanged, object: nil)
-        }
-        refreshLiquid()
-    }
-
-    deinit { NotificationCenter.default.removeObserver(self) }
-
-    /// Bật Liquid Glass (Metal) cho mini player; tắt thì trả lại blur cũ.
-    @objc private func refreshLiquid() {
-        guard !Mat.active else { return }
-        let on = LiquidGlass.isEnabled
-        if on {
-            if liquid == nil {
-                let l = LiquidGlassView(frame: bounds)
-                l.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                insertSubview(l, belowSubview: blur)
-                liquid = l
-            }
-            liquid?.hostView = self
-            liquid?.light = !Theme.isDark
-        }
-        liquid?.isHidden = !on
-        glassTint.isHidden = on
-        rim.isHidden = on
-        edge.isHidden = on
         setLook(light: !Theme.isDark)
         setNeedsLayout()
     }
@@ -290,15 +266,26 @@ final class MiniPlayerView: UIView {
 
     func setLook(light: Bool) {
         guard !Mat.active else { return }
-        blur.effect = LiquidGlass.isEnabled ? nil : UIBlurEffect(style: light ? .extraLight : .dark)
-        liquid?.light = light
+        blur.effect = UIBlurEffect(style: light ? .extraLight : .dark)
         preBlur.effect = UIBlurEffect(style: light ? .extraLight : .dark)
         preBlur2.effect = UIBlurEffect(style: light ? .extraLight : .dark)
         for b in [preBlur, preBlur2, blur] { b.stripTint() }
         GlassRim.apply(rim: rim, edge: edge, light: light)
         lookLight = light
         glassTint.backgroundColor = GlassRim.tint(light: light)
-        liquid?.tintColor2 = GlassRim.tint(light: light)
+        applyBodyOpacity()
+    }
+
+    /// Làm trong nền kính (không đụng ảnh bìa, chữ, nút) để thấy mờ nội dung phía sau.
+    private func applyBodyOpacity() {
+        guard !Mat.active else { return }
+        let a = FloatingTabBar.bodyOpacity
+        for v in blur.subviews where v !== blur.contentView {
+            if NSStringFromClass(type(of: v)).contains("EffectSubview") { continue }
+            v.alpha = a
+        }
+        for b in [preBlur, preBlur2] { b.alpha = a }
+        glassTint.alpha = a
     }
 
     private var lookLight = !Theme.isDark
