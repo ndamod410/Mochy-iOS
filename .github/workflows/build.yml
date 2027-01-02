@@ -54,7 +54,16 @@ jobs:
           swift --version
 
       - name: Install ldid and dpkg
-        run: brew install ldid dpkg
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ "$(uname -m)" = "x86_64" ]; then
+            echo "Intel runner detected"
+            brew unlink openssl@1.1 || true
+          fi
+
+          brew install ldid dpkg
 
       - name: Build .deb and .ipa
         env:
