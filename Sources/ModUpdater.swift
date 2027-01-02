@@ -1,5 +1,4 @@
-// Mochy Custom (NDAMOD): cập nhật trong app từ kho của bản mod. Phần tải và xác minh dựa trên Updater.swift © HGPhutJB (pucpucpuc), GPL-3.0.
-// `Updater`, `UpdateConfig` và `BuildGuard` của bản gốc được giữ nguyên, không sửa.
+// Mochy Custom: cập nhật trong app từ kho của bản mod.
 import Foundation
 import UIKit
 import Security

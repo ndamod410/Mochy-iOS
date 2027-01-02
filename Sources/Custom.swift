@@ -1,4 +1,4 @@
-// Mochy Custom (NDAMOD): các phần thêm riêng của bản mod. Bản gốc: Mochy Remake © HGPhutJB (pucpucpuc), GPL-3.0.
+// Mochy Custom: các phần thêm riêng của bản mod.
 import UIKit
 
 enum ModInfo {
@@ -25,7 +25,7 @@ enum ModInfo {
     }
 }
 
-/// Thông báo một lần ở lần mở đầu tiên. Không thay thế thông báo của BuildGuard.
+/// Thông báo một lần ở lần mở đầu tiên.
 enum WelcomeNotice {
     private static let key = "custom.welcomeAcknowledged"
 
@@ -41,17 +41,6 @@ enum WelcomeNotice {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: then)
         })
         presenter.present(alert, animated: true, completion: nil)
-    }
-}
-
-/// Mở lại màn "không phải ứng dụng chính thức" khi người dùng chạm dòng cảnh báo trong Cài đặt.
-/// Màn hiện mỗi lần mở app do BuildGuard quản lý và không đổi.
-enum UnofficialNotice {
-    static func present(from host: UIViewController) {
-        let notice = UnofficialViewController()
-        notice.modalPresentationStyle = .fullScreen
-        notice.onClose = { [weak notice] in notice?.dismiss(animated: true, completion: nil) }
-        host.present(notice, animated: true, completion: nil)
     }
 }
 

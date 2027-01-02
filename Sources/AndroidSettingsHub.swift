@@ -11,9 +11,6 @@ final class AndroidSettingsHubViewController: UIViewController, UISearchBarDeleg
     }
 
     private let scroll = UIScrollView()
-    private let unofficial = UIButton(type: .custom)
-
-    @objc private func unofficialTapped() { UnofficialNotice.present(from: self) }
     private let titleLabel = UILabel()
     private let searchBar = UISearchBar()
     /// Thẻ tài khoản kiểu mục Apple ID của Cài đặt iOS (thay cho nút tài khoản nhỏ ở góc trên phải trước đây).
@@ -75,18 +72,6 @@ final class AndroidSettingsHubViewController: UIViewController, UISearchBarDeleg
         banner.addTarget(self, action: #selector(accountTapped), for: .touchUpInside)
         Press3D.attach(to: banner)
         scroll.addSubview(banner)
-
-        if !BuildGuard.isGenuine {
-            unofficial.setTitle(L("❗ Phiên bản không chính thức"), for: .normal)
-            unofficial.setTitleColor(Theme.primaryText, for: .normal)
-            unofficial.titleLabel?.font = AppFont.font(15, .bold)
-            unofficial.contentHorizontalAlignment = .left
-            unofficial.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
-            unofficial.backgroundColor = Theme.chip
-            unofficial.layer.cornerRadius = 16
-            unofficial.addTarget(self, action: #selector(unofficialTapped), for: .touchUpInside)
-            scroll.addSubview(unofficial)
-        }
 
         searchBar.searchBarStyle = .minimal
         searchBar.placeholder = L("Tìm trong cài đặt")
@@ -195,11 +180,6 @@ final class AndroidSettingsHubViewController: UIViewController, UISearchBarDeleg
         if showBanner {
             banner.frame = CGRect(x: side, y: y, width: w - side * 2, height: AccountBannerControl.height)
             y += AccountBannerControl.height + 12
-        }
-        unofficial.isHidden = !showBanner
-        if showBanner && unofficial.superview != nil {
-            unofficial.frame = CGRect(x: side, y: y, width: w - side * 2, height: 48)
-            y += 48 + 12
         }
         let shown = bubbles.filter { q.isEmpty || $0.entry.title.lowercased().contains(q) || $0.entry.keywords.lowercased().contains(q) }
         rule.frame = CGRect(x: side, y: y, width: w - side * 2, height: 0.8)
